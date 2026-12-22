@@ -47,7 +47,7 @@ async function ownerDo(change, done) {
 
 const images = new Map();
 
-function image(piece) {
+function image(piece, phone) {
   const items = { order: [piece] };
   const { link, ...options } = readme.pieces[piece];
   for (const option of Object.keys(options)) {
@@ -66,7 +66,7 @@ function image(piece) {
 }
 
 async function show(img) {
-  const drawing = image(img.dataset.piece);
+  const drawing = image(img.dataset.piece, img.dataset.place === "library" || phone);
   img.drawing = drawing;
   try {
     const url = await drawing;
@@ -81,11 +81,13 @@ function refreshImages() {
   document.querySelectorAll("img[data-piece]").forEach(show);
 }
 
-function picture(piece, drawn = []) {
+function picture(piece, place, drawn = []) {
   // a new image has no height until it loads, and the page would jump
   const known = drawn.findIndex((img) => img.dataset.piece === piece);
-  const [img] =
-    known === -1 ? [el("img", { alt: label(piece), dataset: { piece } })] : drawn.splice(known, 1);
+  const img =
+    known === -1
+      ? el("img", { alt: label(piece), dataset: { piece, place } })
+      : drawn.splice(known, 1)[0];
   show(img);
   return img;
 }
@@ -165,7 +167,7 @@ function pieceAt(piece, position, order, drawn) {
       textContent: "Signature: shows the name of the last editor, and is invisible until then",
     }));
   } else {
-    pick.append(picture(piece, drawn));
+    pick.append(picture(piece, "readme", drawn));
   }
   const node = el("div", { className: `piece${isSelected ? " selected" : ""}` }, pick);
   if (isSelected && canArrange()) {
@@ -216,7 +218,7 @@ function openLibrary() {
       },
     },
       el("span", { className: "frame", dataset: { theme } },
-        piece === "signature" ? "Last edited by…" : picture(piece)),
+        piece === "signature" ? "Last edited by…" : picture(piece, "library")),
       label(piece),
     ),
   );

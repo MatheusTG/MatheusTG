@@ -148,12 +148,21 @@ dialog form { display: grid; gap: 14px; }
 dialog form label:not(.check) { display: grid; gap: 6px; font-weight: 600; }
 .dialog-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 #library { width: min(920px, calc(100vw - 32px)); }
-#pieces { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 16px; }
-.choice { display: grid; gap: 8px; align-content: start; padding: 12px; text-align: left; font-weight: 600; }
-.choice .frame { display: grid; align-items: center; height: 130px; padding: 8px; border-radius: 4px; overflow: hidden; }
+#pieces { columns: 2; column-gap: 14px; margin-top: 16px; }
+.choice {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  margin-bottom: 14px;
+  padding: 12px;
+  text-align: left;
+  font-weight: 600;
+  break-inside: avoid;
+}
+.choice .frame { min-height: 46px; max-height: 210px; padding: 8px; border-radius: 4px; overflow: hidden; }
 .choice .frame[data-theme=dark] { background: #0d1117; }
 .choice .frame[data-theme=light] { background: #fff; }
-.choice img { display: block; width: 100%; max-height: 114px; object-fit: contain; }
+.choice img { display: block; max-width: 100%; height: auto; }
 
 #toast {
   position: fixed;
@@ -184,5 +193,5 @@ dialog form label:not(.check) { display: grid; gap: 6px; font-weight: 600; }
   #publish { flex: 1; }
   #status { font-size: 13px; }
   #panel { scroll-margin-top: 125px; }
-  #pieces { grid-template-columns: minmax(0, 1fr); }
+  #pieces { columns: 1; }
 }
