@@ -63,19 +63,44 @@ class Picture:
             f'opacity="{opacity:g}"/>'
         )
 
-    def text(self, x, y, size, content, color="ink", weight=500, anchor="start", font=SANS):
-        self.fonts.add(font.split(",")[0])
+    def path(self, d, color, stroke=1.5, fill="none", opacity=1, extra=""):
         self.add(
-            f'<text x="{x:g}" y="{y:g}" font-family="{font}" font-size="{size:g}" '
-            f'font-weight="{weight}" fill="{self.colors[color]}" text-anchor="{anchor}">'
-            f"{escape(content)}</text>"
+            f'<path d="{d}" fill="{self.colors.get(fill, fill)}" '
+            f'stroke="{self.colors.get(color, color)}" stroke-width="{stroke:g}" '
+            f'opacity="{opacity:g}" stroke-linecap="round" stroke-linejoin="round" {extra}/>'
         )
 
-    def animate(self, frames, seconds):
+    def pulse(self, x, y, color, radius=9):
+        beat = self.animate(
+            "0%,100%{transform:scale(.6);opacity:1}50%{transform:scale(1.4);opacity:.15}", 4,
+            "transform-box:fill-box;transform-origin:center;animation-timing-function:ease-in-out",
+        )
+        self.add(
+            f'<circle cx="{x:g}" cy="{y:g}" r="{radius:g}" fill="none" '
+            f'stroke="{self.colors[color]}" stroke-width="1.5" {beat}/>'
+        )
+        self.dot(x, y, 4, color)
+
+    def text(self, x, y, size, content, color="ink", weight=500, anchor="start", font=SANS):
+        self.colored_text(x, y, size, [(content, color)], weight, anchor, font)
+
+    def colored_text(self, x, y, size, pieces, weight=500, anchor="start", font=SANS):
+        self.fonts.add(font.split(",")[0])
+        spans = "".join(
+            f'<tspan fill="{self.colors[color]}">{escape(content)}</tspan>'
+            for content, color in pieces
+        )
+        self.add(
+            f'<text x="{x:g}" y="{y:g}" font-family="{font}" font-size="{size:g}" '
+            f'font-weight="{weight}" text-anchor="{anchor}">{spans}</text>'
+        )
+
+    def animate(self, frames, seconds, style=""):
         """Returns the class that plays these CSS keyframes over and over."""
         name = f"motion-{len(self.animations)}"
         self.animations.append(
-            f"@keyframes {name}{{{frames}}}.{name}{{animation:{name} {seconds:g}s linear infinite}}"
+            f"@keyframes {name}{{{frames}}}"
+            f".{name}{{animation:{name} {seconds:g}s linear infinite;{style}}}"
         )
         return f'class="{name}"'
 

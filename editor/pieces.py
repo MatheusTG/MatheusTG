@@ -2,7 +2,7 @@ import re
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 
-from drawings import banner, divider, signature, title
+from drawings import banner, divider, now, signature, title
 from drawings.svg import EMPTY
 from rules import EditRefused
 
@@ -34,6 +34,13 @@ PIECES = {
             "name": Text("Matheus Teodoro", 16),
             "role": Text("Data Science & Data Quality", 36),
             "tagline": Text("High-performance data processing · CS @ UTFPR", 52),
+        },
+    ),
+    "now": Piece(
+        now.draw,
+        {
+            "research": Text("Finding the rules a table should obey", 38),
+            "learning": Text("Machine learning", 20),
         },
     ),
     "divider": Piece(divider.draw, {"label": Text("reading rows", 14)}),
