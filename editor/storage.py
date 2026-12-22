@@ -80,11 +80,15 @@ def submit(db, changes, now, sender, author="", show_author=False, message=""):
     ).fetchone()
 
 
+def forget_senders(db, now):
+    """The limit only looks at the last hour, so older codes have no use."""
+    db.execute("update edits set sender = null where sent_at <= %s", [now - timedelta(hours=1)])
+
+
 def check_limit(db, sender, limit, now):
-    db.execute("update edits set sender = null where sent_at <= %s", [now - timedelta(days=1)])
+    forget_senders(db, now)
     recent = db.execute(
-        "select count(*) from edits where sender = %s and sent_at > %s",
-        [sender, now - timedelta(hours=1)],
+        "select count(*) from edits where sender = %s", [sender]
     ).fetchone()[0]
     if recent >= limit:
         raise EditRefused("too many edits, try again later")

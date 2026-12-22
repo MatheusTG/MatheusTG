@@ -22,6 +22,7 @@ is on air and restarts the clock; when the time is up, the owner's version comes
 - `api/login.py` and `api/logout.py`: the owner signs in with GitHub, and only that account gets in
 - `session.py`: the cookie that keeps the owner signed in for 30 days
 - `notices.py`: emails the owner when an edit waits for approval
+- `api/clean.py`: erases the codes of old visitors; `vercel.json` has it called every day
 - `web.py`: what the addresses share
 - `public/`: the page of the editor, for visitors and for the owner
 
@@ -29,7 +30,7 @@ Create the tables once with `psql "$DATABASE_URL" -f schema.sql`. The server rea
 
 - `DATABASE_URL`: address of the Postgres database
 - `VISITOR_KEY`: any long random text; it turns the address of a visitor into a code, used to limit
-  edits and erased after a day
+  edits and erased within a day
 - `SESSION_KEY`: another long random text, which signs the session of the owner; changing it signs
   the owner out everywhere
 - `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`: from an OAuth app created in GitHub's settings, with

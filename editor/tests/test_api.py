@@ -1,6 +1,9 @@
+from datetime import timedelta
+
 import pytest
 from client import ask
 
+import api.clean
 import api.edit
 import api.owner
 import api.readme
@@ -86,6 +89,15 @@ def test_limit_follows_the_connection(urls):
 def test_visitor_address_is_never_stored(urls, db):
     ask(urls["edit"], "POST", edit({"card.color": "red"}), x_real_ip="203.0.113.1")
     assert "203.0.113.1" not in str(storage.history(db))
+
+
+def test_daily_cleaning_forgets_old_visitors(serve, db):
+    storage.set_access(db, "card.color", Access.FREE)
+    storage.set_visitors(db, True)
+    storage.submit(db, {"card.color": "red"}, now() - timedelta(minutes=61), "old")
+    db.commit()
+    assert ask(f"{serve(api.clean.handler)}/api/clean")[0] == 204
+    assert storage.history(db)[0]["sender"] is None
 
 
 def test_owner_approves_an_edit(urls, owner):

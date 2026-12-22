@@ -101,9 +101,9 @@ def test_each_visitor_has_an_hourly_limit(open_db):
     storage.submit(open_db, {"card.color": "coral"}, at(60), "visitor")
 
 
-def test_sender_is_erased_after_a_day(open_db):
+def test_sender_is_erased_after_an_hour(open_db):
     storage.submit(open_db, {"card.color": "green"}, at(0), "visitor")
-    storage.submit(open_db, {"card.color": "green"}, at(24 * 60), "visitor")
+    storage.submit(open_db, {"card.color": "green"}, at(60), "visitor")
     assert [edit["sender"] for edit in storage.history(open_db)] == ["visitor", None]
 
 

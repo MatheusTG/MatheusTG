@@ -19,7 +19,7 @@ create table edits (
     changes jsonb not null,
     author varchar(24) not null,
     show_author boolean not null,
-    sender text,  -- code that stands for the visitor, erased after a day
+    sender text,  -- code that stands for the visitor, erased within a day
     message varchar(500) not null,
     status text not null check (status in ('pending', 'live', 'removed')),
     sent_at timestamptz not null,
