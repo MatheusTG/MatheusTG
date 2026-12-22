@@ -27,3 +27,9 @@ def test_every_option_reaches_the_drawing(name):
         assert text.default != "<&>"
         assert "&lt;&amp;&gt;" in pieces.render(items, 1, "dark")
         assert "&lt;&amp;&gt;" in pieces.render(items, 1, "dark", phone=True)
+
+
+def test_text_that_does_not_fit_is_cut():
+    long = {"order": ["about"], "about.intro": "long words " * 14, "about.more": "word " * 25}
+    lines = pieces.render(long, 1, "dark").count('font-size="20"')
+    assert lines == 4

@@ -3,6 +3,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass
 
 from drawings import (
+    about,
     banner,
     divider,
     journey,
@@ -46,6 +47,21 @@ PIECES = {
             "name": Text("Matheus Teodoro", 16),
             "role": Text("Data Science & Data Quality", 36),
             "tagline": Text("High-performance data processing · CS @ UTFPR", 52),
+        },
+    ),
+    "about": Piece(
+        about.draw,
+        {
+            "intro": Text(
+                "I’m a Computer Science student at UTFPR, heading into data science from two "
+                "sides: research on data quality and 16 months building web and mobile products.",
+                160,
+            ),
+            "more": Text(
+                "I like the whole path: understanding messy data, making the analysis fast, and "
+                "turning it into something people can use.",
+                125,
+            ),
         },
     ),
     "now": Piece(
