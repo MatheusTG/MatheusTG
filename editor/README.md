@@ -1,0 +1,59 @@
+# README editor
+
+An online editor for this profile. The owner builds the README from pieces, and
+visitors can change what the owner allows, for a limited time. No edit becomes a commit.
+
+Each item is `blocked`, `review` (waits for the owner) or `free`. A new edit builds on the one that
+is on air and restarts the clock; when the time is up, the owner's version comes back.
+
+- `rules.py`: who can change what, and what is on air at a given time
+- `storage.py` and `schema.sql`: profile, permissions, settings and edits, in Postgres
+- `texts.py`: limits and blocked words for what visitors write; the list of words is a setting
+- `pieces.py`: the pieces, the values each one accepts and what each slot draws
+- `drawings/`: one file for each piece, and `svg.py` with what they share, like colors and fonts
+- `repos.json`: the repositories of the table, updated by hand
+- `stats.json`: the GitHub numbers, in the format that `generator/collect.py` writes
+- `api/slot.py`: the image of a slot, from 1 to 16, as in `/api/slot?n=1&theme=dark`;
+  `&phone=1` asks for the narrow version
+- `api/link.py`: sends whoever clicks a slot to its link, as in `/api/link?n=1`
+- `api/readme.py`: what the editor needs to open: what is on air, the pieces and the permissions
+- `api/edit.py`: receives the edit of a visitor
+- `api/owner.py`: history, private messages, approvals and settings, for the owner only
+- `api/preview.py`: draws a draft before it is published
+- `api/login.py` and `api/logout.py`: the owner signs in with GitHub, and only that account gets in
+- `session.py`: the cookie that keeps the owner signed in for 30 days
+- `notices.py`: emails the owner when an edit waits for approval
+- `api/clean.py`: erases the codes of old visitors; `vercel.json` has it called every day
+- `web.py`: what the addresses share
+- `public/`: the page of the editor, for visitors and for the owner
+
+Create the tables once with `psql "$DATABASE_URL" -f schema.sql`. The server reads:
+
+- `DATABASE_URL`: address of the Postgres database
+- `VISITOR_KEY`: any long random text; it turns the address of a visitor into a code, used to limit
+  edits and erased within a day
+- `SESSION_KEY`: another long random text, which signs the session of the owner; changing it signs
+  the owner out everywhere
+- `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`: from an OAuth app created in GitHub's settings, with
+  `<address of the editor>/api/login` as its callback URL
+
+To receive the emails, it also reads:
+
+- `RESEND_API_KEY`: from a [Resend](https://resend.com) account; without it, no email is sent
+- `OWNER_EMAIL`: where they go, which must be the address of that account
+
+`python dev.py` runs everything on <http://localhost:8000>.
+
+Once it is online, `python readme_block.py <address of the editor>` prints the block that goes in the
+profile's README. It never changes after that: the pieces do.
+
+## Tests
+
+Run them inside this folder. They need a Postgres database, where they create and drop a schema
+called `editor_test`.
+
+```sh
+pip install "psycopg[binary]" pytest
+TEST_DATABASE_URL=postgresql://localhost/postgres pytest
+node --test tests/draft.test.mjs
+```

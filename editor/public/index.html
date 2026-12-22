@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>README editor</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="bar">
+  <h1>README editor</h1>
+  <p id="status" role="status"></p>
+  <div class="segmented" role="group" aria-label="GitHub theme">
+    <button type="button" data-theme="light">Light</button>
+    <button type="button" data-theme="dark">Dark</button>
+  </div>
+  <div class="segmented" role="group" aria-label="Screen">
+    <button type="button" data-phone="">Computer</button>
+    <button type="button" data-phone="1">Phone</button>
+  </div>
+  <button type="button" id="undo">Undo</button>
+  <button type="button" id="publish" class="primary">Publish</button>
+</header>
+
+<main>
+  <section id="canvas" aria-label="README"></section>
+  <aside id="panel" aria-label="Options"></aside>
+</main>
+
+<dialog id="library" aria-labelledby="library-title">
+  <div class="dialog-head">
+    <h2 id="library-title">Add a piece</h2>
+    <button type="button" data-close>Close</button>
+  </div>
+  <div id="pieces"></div>
+</dialog>
+
+<dialog id="sign" aria-labelledby="sign-title">
+  <form method="dialog">
+    <div class="dialog-head">
+      <h2 id="sign-title">Publish your edit</h2>
+      <button type="button" data-close>Close</button>
+    </div>
+    <p id="sign-note"></p>
+    <label>Your name, if you want <input name="author" maxlength="24" autocomplete="name"></label>
+    <label class="check"><input type="checkbox" name="show_author"> Show my name in the README</label>
+    <label>Private message to Matheus <textarea name="message" maxlength="500" rows="3"></textarea></label>
+    <p class="error" role="alert"></p>
+    <button class="primary">Publish</button>
+  </form>
+</dialog>
+
+<div id="toast" role="status"></div>
+</body>
+</html>
