@@ -4,7 +4,7 @@ from xml.etree import ElementTree
 import pytest
 
 import pieces
-from svg import COLORS
+from drawings.svg import COLORS
 
 SVG = "{http://www.w3.org/2000/svg}"
 

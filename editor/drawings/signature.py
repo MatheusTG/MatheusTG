@@ -1,4 +1,4 @@
-from svg import EMPTY, Picture
+from drawings.svg import EMPTY, Picture
 
 
 def draw(theme, phone, author):

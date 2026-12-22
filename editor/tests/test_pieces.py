@@ -2,8 +2,8 @@ import pytest
 
 import pieces
 import storage
+from drawings.svg import EMPTY
 from rules import EditRefused
-from svg import EMPTY
 
 
 def test_each_slot_draws_the_piece_in_its_position():

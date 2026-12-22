@@ -1,5 +1,5 @@
-from scenes import DOTS, SCENES, THREADS
-from svg import Picture
+from drawings.scenes import DOTS, SCENES, THREADS
+from drawings.svg import Picture
 
 # each scene sways for a while and then turns into the next; the last frame closes the loop
 SWAY, TURN = 3.2, 4.2

@@ -1,5 +1,5 @@
 import pieces
-from svg import COLORS
+from drawings.svg import COLORS
 from web import Handler
 
 

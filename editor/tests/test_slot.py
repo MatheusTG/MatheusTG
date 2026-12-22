@@ -6,8 +6,8 @@ import pytest
 
 import storage
 from api.slot import handler
+from drawings.svg import EMPTY
 from rules import Access
-from svg import EMPTY
 
 
 @pytest.fixture

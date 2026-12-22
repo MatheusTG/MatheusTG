@@ -2,10 +2,9 @@ import re
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 
-import banner
-import signature
+from drawings import banner, signature
+from drawings.svg import EMPTY
 from rules import EditRefused
-from svg import EMPTY
 
 SLOTS = 12
 PROFILE_URL = "https://github.com/MatheusTG"
