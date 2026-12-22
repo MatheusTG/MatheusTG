@@ -1,6 +1,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 
+import banner
 from rules import EditRefused
 
 SLOTS = 12
@@ -24,7 +25,16 @@ class Piece:
     options: dict[str, Text]
 
 
-PIECES = {}
+PIECES = {
+    "banner": Piece(
+        banner.draw,
+        {
+            "name": Text("Matheus Teodoro", 16),
+            "role": Text("Data Science & Data Quality", 36),
+            "tagline": Text("High-performance data processing · CS @ UTFPR", 52),
+        },
+    ),
+}
 
 
 def check(items):
