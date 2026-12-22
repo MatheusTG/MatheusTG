@@ -45,6 +45,12 @@ class Handler(BaseHTTPRequestHandler):
         key = os.environ["VISITOR_KEY"].encode()
         return hmac.new(key, str(network).encode(), hashlib.sha256).hexdigest()
 
+    @property
+    def is_owner(self):
+        key = os.environ.get("OWNER_KEY", "")
+        given = self.headers.get("Authorization", "").removeprefix("Bearer ")
+        return key != "" and hmac.compare_digest(given.encode(), key.encode())
+
     def do_POST(self):
         try:
             size = int(self.headers.get("Content-Length", 0))

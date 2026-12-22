@@ -18,6 +18,7 @@ is on air and restarts the clock; when the time is up, the owner's version comes
 - `api/link.py`: sends whoever clicks a slot to its link, as in `/api/link?n=1`
 - `api/readme.py`: what the editor needs to open: what is on air, the pieces and the permissions
 - `api/edit.py`: receives the edit of a visitor
+- `api/owner.py`: history, private messages, approvals and settings, for the owner only
 - `web.py`: what the addresses share
 
 Create the tables once with `psql "$DATABASE_URL" -f schema.sql`. The server reads:
@@ -25,6 +26,7 @@ Create the tables once with `psql "$DATABASE_URL" -f schema.sql`. The server rea
 - `DATABASE_URL`: address of the Postgres database
 - `VISITOR_KEY`: any long random text; it turns the address of a visitor into a code, used to limit
   edits and erased after a day
+- `OWNER_KEY`: stands in for the login until there is one; without it, nobody gets in as the owner
 
 ## Tests
 

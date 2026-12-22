@@ -43,6 +43,7 @@ def db(database_url):
 def serve(database_url, monkeypatch):
     monkeypatch.setenv("DATABASE_URL", database_url)
     monkeypatch.setenv("VISITOR_KEY", "visitor key")
+    monkeypatch.setenv("OWNER_KEY", "owner key")
     servers = []
 
     def start(handler):
