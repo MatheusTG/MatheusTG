@@ -97,7 +97,7 @@ def is_link(value):
     return (
         isinstance(value, str)
         and len(value) <= 300
-        and re.fullmatch(r"https://[a-zA-Z0-9.-]+([/?#][!-~]*)?", value) is not None
+        and re.fullmatch(r"(https://[a-zA-Z0-9.-]+([/?#][!-~]*)?)?", value) is not None
     )
 
 
@@ -107,7 +107,7 @@ def piece_in(items, slot):
 
 
 def link(items, slot):
-    return items.get(f"{piece_in(items, slot)}.link", PROFILE_URL)
+    return items.get(f"{piece_in(items, slot)}.link") or PROFILE_URL
 
 
 def render(items, slot, theme, phone=False, author=""):
