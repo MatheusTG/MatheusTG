@@ -98,12 +98,24 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; min-height: 0
 .piece > .pick:hover { outline: 1px solid #8b949e; }
 .piece.selected > .pick { outline: 2px solid #4493f8; }
 .piece img { display: block; max-width: 100%; height: auto; }
+[draggable=true] { cursor: grab; }
+.drop-before::after, .drop-after::after {
+  content: "";
+  position: absolute;
+  height: 4px;
+  border-radius: 2px;
+  background: #4493f8;
+}
+.drop-before::after { inset: -10px 0 auto; }
+.drop-after::after { inset: auto 0 -10px; }
+.beside.drop-before::after { inset: 0 auto 0 -6px; width: 4px; height: auto; }
+.beside.drop-after::after { inset: 0 -6px 0 auto; width: 4px; height: auto; }
 .piece .missing { display: block; padding: 6px; text-align: left; font-size: 14px; opacity: .75; }
 .tools {
   position: absolute;
   z-index: 1;
-  top: -20px;
-  right: 8px;
+  bottom: calc(100% + 6px);
+  left: 0;
   display: flex;
   background: var(--surface);
   color: var(--ink);

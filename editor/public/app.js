@@ -1,4 +1,5 @@
 import { $, el, label, period } from "./dom.js";
+import { makeSortable } from "./drag.js";
 import { Draft } from "./draft.js";
 import { accessField, accessSelect, editsPanel, visitorsPanel } from "./owner.js";
 import { load, request } from "./server.js";
@@ -86,7 +87,7 @@ function picture(piece, place, drawn = []) {
   const known = drawn.findIndex((img) => img.dataset.piece === piece);
   const img =
     known === -1
-      ? el("img", { alt: label(piece), dataset: { piece, place } })
+      ? el("img", { alt: label(piece), draggable: false, dataset: { piece, place } })
       : drawn.splice(known, 1)[0];
   show(img);
   return img;
@@ -157,9 +158,15 @@ function renderCanvas() {
 
 function pieceAt(piece, position, order, drawn) {
   const isSelected = position === selected;
-  const pick = el("button", {
-    type: "button", className: "pick", ariaPressed: isSelected,
+  // Firefox can't drag what is inside a real button
+  const pick = el("div", {
+    role: "button", tabIndex: 0, className: "pick", ariaPressed: isSelected,
     onclick: () => select(position),
+    onkeydown: (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      select(position);
+    },
   });
   if (piece === "signature" && !readme.author) {
     pick.append(el("span", {
@@ -169,7 +176,9 @@ function pieceAt(piece, position, order, drawn) {
   } else {
     pick.append(picture(piece, "readme", drawn));
   }
-  const node = el("div", { className: `piece${isSelected ? " selected" : ""}` }, pick);
+  const node = el("div", {
+    className: `piece${isSelected ? " selected" : ""}`, draggable: canArrange(),
+  }, pick);
   if (isSelected && canArrange()) {
     const tool = (textContent, disabled, onclick) =>
       el("button", { type: "button", textContent, disabled, onclick });
@@ -375,6 +384,7 @@ document.querySelector(".bar").addEventListener("click", ({ target }) => {
   renderBar();
   renderCanvas();
 });
+makeSortable($("canvas"), move);
 $("undo").addEventListener("click", () => {
   draft.undo();
   if (selected >= draft.get("order").length) selected = null;
