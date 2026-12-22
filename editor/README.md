@@ -21,6 +21,7 @@ is on air and restarts the clock; when the time is up, the owner's version comes
 - `api/preview.py`: draws a draft before it is published
 - `api/login.py` and `api/logout.py`: the owner signs in with GitHub, and only that account gets in
 - `session.py`: the cookie that keeps the owner signed in for 30 days
+- `notices.py`: emails the owner when an edit waits for approval
 - `web.py`: what the addresses share
 - `public/`: the page of the editor, for visitors and for the owner
 
@@ -33,6 +34,11 @@ Create the tables once with `psql "$DATABASE_URL" -f schema.sql`. The server rea
   the owner out everywhere
 - `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`: from an OAuth app created in GitHub's settings, with
   `<address of the editor>/api/login` as its callback URL
+
+To receive the emails, it also reads:
+
+- `RESEND_API_KEY`: from a [Resend](https://resend.com) account; without it, no email is sent
+- `OWNER_EMAIL`: where they go, which must be the address of that account
 
 `python dev.py` runs everything on <http://localhost:8000>.
 
