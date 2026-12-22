@@ -4,11 +4,12 @@ from xml.etree import ElementTree
 import pytest
 
 import pieces
+from svg import COLORS
 
 SVG = "{http://www.w3.org/2000/svg}"
 
 
-@pytest.mark.parametrize("theme", pieces.THEMES)
+@pytest.mark.parametrize("theme", COLORS)
 def test_draws_the_default_texts(theme):
     root = ElementTree.fromstring(pieces.render({"order": ["banner"]}, 1, theme))
     assert [text.text for text in root.iter(f"{SVG}text")] == [

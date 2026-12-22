@@ -3,10 +3,9 @@ from dataclasses import dataclass
 
 import banner
 from rules import EditRefused
+from svg import EMPTY
 
 SLOTS = 12
-THEMES = ("dark", "light")
-EMPTY = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>'
 
 
 @dataclass(frozen=True)

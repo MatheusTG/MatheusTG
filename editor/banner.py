@@ -1,22 +1,7 @@
-import base64
-from html import escape
-from pathlib import Path
-
 from scenes import DOTS, SCENES, THREADS
+from svg import Picture
 
 WIDTH, HEIGHT = 880, 310
-COLORS = {
-    "dark": {
-        "card": "#0f1726", "blue": "#4f8dff", "cyan": "#22d3ee",
-        "indigo": "#9aa5ff", "ink": "#e6edf3", "mute": "#93a3bb",
-    },
-    "light": {
-        "card": "#f3f7ff", "blue": "#1f6feb", "cyan": "#0a7f9c",
-        "indigo": "#4a55c9", "ink": "#0f1726", "mute": "#4a5a73",
-    },
-}
-# an SVG shown through <img> can't load external fonts, so the font goes inside the file
-FONT = base64.b64encode((Path(__file__).parent / "fonts/space-grotesk.woff2").read_bytes()).decode()
 
 # each scene sways for a while and then turns into the next; the last frame closes the loop
 SWAY, TURN = 3.2, 4.2
@@ -96,18 +81,9 @@ def threads_and_dots(colors, moving):
 
 
 def draw(theme, name, role, tagline):
-    colors = COLORS[theme]
-    return f"""\
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {WIDTH} {HEIGHT}" width="{WIDTH}" \
-height="{HEIGHT}" role="img" font-family="'Space Grotesk',sans-serif">
-<title>{escape(f"{name}, {role}")}</title>
-<style>
-@font-face{{font-family:'Space Grotesk';font-weight:300 700;\
-src:url(data:font/woff2;base64,{FONT}) format('woff2')}}
-.still{{display:none}}
-@media (prefers-reduced-motion:reduce){{.moving{{display:none}}.still{{display:inline}}}}
-</style>
-<defs>
+    p = Picture(WIDTH, HEIGHT, theme, f"{name}, {role}")
+    card, blue = p.colors["card"], p.colors["blue"]
+    p.define(f"""\
 <clipPath id="corners"><path d="M0 14a14 14 0 0 1 14-14h852a14 14 0 0 1 14 14v296H0z"/></clipPath>
 <linearGradient id="vanish" x2="0" y2="1">
 <stop offset=".52" stop-color="#fff"/>
@@ -118,24 +94,21 @@ src:url(data:font/woff2;base64,{FONT}) format('woff2')}}
 </linearGradient>
 <mask id="bottom"><rect width="{WIDTH}" height="{HEIGHT}" fill="url(#vanish)"/></mask>
 <radialGradient id="glow">
-<stop stop-color="{colors["blue"]}" stop-opacity=".22"/>
-<stop offset="1" stop-color="{colors["blue"]}" stop-opacity="0"/>
+<stop stop-color="{blue}" stop-opacity=".22"/>
+<stop offset="1" stop-color="{blue}" stop-opacity="0"/>
 </radialGradient>
 <linearGradient id="behind-text">
-<stop offset=".768" stop-color="{colors["card"]}"/>
-<stop offset="1" stop-color="{colors["card"]}" stop-opacity="0"/>
-</linearGradient>
-</defs>
+<stop offset=".768" stop-color="{card}"/><stop offset="1" stop-color="{card}" stop-opacity="0"/>
+</linearGradient>""")
+    p.add(f"""\
 <g clip-path="url(#corners)"><g mask="url(#bottom)">
-<rect width="{WIDTH}" height="{HEIGHT}" fill="{colors["card"]}"/>
+<rect width="{WIDTH}" height="{HEIGHT}" fill="{card}"/>
 <rect x="440" y="-30" width="460" height="340" fill="url(#glow)"/>
-<g class="moving">{threads_and_dots(colors, moving=True)}</g>
-<g class="still">{threads_and_dots(colors, moving=False)}</g>
+<g class="moving">{threads_and_dots(p.colors, moving=True)}</g>
+<g class="still">{threads_and_dots(p.colors, moving=False)}</g>
 <rect width="560" height="{HEIGHT}" fill="url(#behind-text)"/>
-</g></g>
-<text x="40" y="118" font-size="52" font-weight="700" fill="{colors["ink"]}">{escape(name)}</text>
-<text x="40" y="158" font-size="24" font-weight="700" fill="{colors["blue"]}">{escape(role)}</text>
-<text x="40" y="190" font-size="16.5" font-weight="500" \
-fill="{colors["mute"]}">{escape(tagline)}</text>
-</svg>
-"""
+</g></g>""")
+    p.text(40, 118, 52, name, weight=700)
+    p.text(40, 158, 24, role, "blue", 700)
+    p.text(40, 190, 16.5, tagline, "mute")
+    return p.svg()

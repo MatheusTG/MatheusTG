@@ -6,10 +6,10 @@ from urllib.request import urlopen
 
 import pytest
 
-import pieces
 import storage
 from api.slot import handler
 from rules import Access
+from svg import EMPTY
 
 
 @pytest.fixture
@@ -37,7 +37,7 @@ def test_serves_an_svg_that_is_never_cached(slot_url):
 
 def test_empty_slot_is_an_invisible_image(slot_url):
     svg, headers = fetch(f"{slot_url}?n=12&theme=light")
-    assert svg == pieces.EMPTY
+    assert svg == EMPTY
     assert "no-store" in headers["Cache-Control"]
 
 

@@ -7,13 +7,14 @@ import psycopg
 
 import pieces
 import storage
+from svg import COLORS
 
 
 class handler(BaseHTTPRequestHandler):  # Vercel looks for this name
     def do_GET(self):
         query = dict(parse_qsl(urlsplit(self.path).query))
         slot, theme = query.get("n"), query.get("theme")
-        if slot not in map(str, range(1, pieces.SLOTS + 1)) or theme not in pieces.THEMES:
+        if slot not in map(str, range(1, pieces.SLOTS + 1)) or theme not in COLORS:
             self.send_error(404)
             return
         with psycopg.connect(os.environ["DATABASE_URL"]) as db:

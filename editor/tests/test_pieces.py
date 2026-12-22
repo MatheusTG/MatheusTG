@@ -3,6 +3,7 @@ import pytest
 import pieces
 import storage
 from rules import EditRefused
+from svg import EMPTY
 
 
 def test_each_slot_draws_the_piece_in_its_position():
@@ -13,7 +14,7 @@ def test_each_slot_draws_the_piece_in_its_position():
 
 @pytest.mark.parametrize("items", [{}, {"order": []}, {"order": ["card"]}])
 def test_slot_without_a_piece_is_invisible(items):
-    assert pieces.render(items, 2, "dark") == pieces.EMPTY
+    assert pieces.render(items, 2, "dark") == EMPTY
 
 
 @pytest.mark.parametrize(
