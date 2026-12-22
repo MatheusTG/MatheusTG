@@ -23,6 +23,7 @@ def test_slot_without_a_piece_is_invisible(items):
         {"order": ["card"] * 12},
         {"order": []},
         {"card.color": "", "card.phrase": "Olá, 你好 <b>"},
+        {"card.link": "https://example.com/a?b=c#d"},
     ],
 )
 def test_accepts_known_items(items):
@@ -44,6 +45,12 @@ def test_accepts_known_items(items):
         {"card.phrase": "two\nlines"},
         {"card.phrase": "\x00"},
         {"card.color": "green", "card.size": "x"},
+        {"card.link": "http://example.com"},
+        {"card.link": "javascript:alert(1)"},
+        {"card.link": "https://"},
+        {"card.link": "https://user@example.com"},
+        {"card.link": "https://example.com/\r\nSet-Cookie: a"},
+        {"card.link": "https://example.com/" + "a" * 300},
     ],
 )
 def test_refuses_what_it_can_not_draw(items):

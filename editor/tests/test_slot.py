@@ -1,6 +1,4 @@
 from datetime import UTC, datetime
-from http.server import ThreadingHTTPServer
-from threading import Thread
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
@@ -13,14 +11,10 @@ from svg import EMPTY
 
 
 @pytest.fixture
-def slot_url(db, database_url, monkeypatch):
-    monkeypatch.setenv("DATABASE_URL", database_url)
+def slot_url(db, serve):
     storage.save_items(db, {"order": ["card"]})
     db.commit()
-    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
-        Thread(target=server.serve_forever, args=[0.01]).start()
-        yield f"http://127.0.0.1:{server.server_port}/api/slot"
-        server.shutdown()
+    return serve(handler) + "/api/slot"
 
 
 def fetch(url):

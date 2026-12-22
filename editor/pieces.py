@@ -1,3 +1,4 @@
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -6,6 +7,7 @@ from rules import EditRefused
 from svg import EMPTY
 
 SLOTS = 12
+PROFILE_URL = "https://github.com/MatheusTG"
 
 
 @dataclass(frozen=True)
@@ -53,16 +55,35 @@ def is_order(value):
 
 def is_option(item, value):
     name, _, option = item.partition(".")
-    if name not in PIECES or option not in PIECES[name].options:
+    if name not in PIECES:
         return False
-    return PIECES[name].options[option].accepts(value)
+    if option == "link":
+        return is_link(value)
+    return option in PIECES[name].options and PIECES[name].options[option].accepts(value)
+
+
+def is_link(value):
+    # it goes into an HTTP header, so only visible ASCII
+    return (
+        isinstance(value, str)
+        and len(value) <= 300
+        and re.fullmatch(r"https://[a-zA-Z0-9.-]+([/?#][!-~]*)?", value) is not None
+    )
+
+
+def piece_in(items, slot):
+    order = items.get("order", [])
+    return order[slot - 1] if slot <= len(order) else None
+
+
+def link(items, slot):
+    return items.get(f"{piece_in(items, slot)}.link", PROFILE_URL)
 
 
 def render(items, slot, theme, phone=False):
-    order = items.get("order", [])
-    if slot > len(order):
+    name = piece_in(items, slot)
+    if name is None:
         return EMPTY
-    name = order[slot - 1]
     piece = PIECES[name]
     options = {
         option: items.get(f"{name}.{option}", text.default)

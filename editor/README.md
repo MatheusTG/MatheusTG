@@ -14,6 +14,8 @@ is on air and restarts the clock; when the time is up, the owner's version comes
 - `banner.py` and `scenes.py`: the animated banner
 - `api/slot.py`: the image of a slot, from 1 to 12, as in `/api/slot?n=1&theme=dark`;
   `&phone=1` asks for the narrow version
+- `api/link.py`: sends whoever clicks a slot to its link, as in `/api/link?n=1`
+- `web.py`: what the addresses share
 
 The server reads the database address from `DATABASE_URL`. Create the tables once with
 `psql "$DATABASE_URL" -f schema.sql`.
