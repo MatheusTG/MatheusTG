@@ -1,6 +1,7 @@
 from psycopg.rows import class_row, dict_row
 from psycopg.types.json import Jsonb
 
+import pieces
 import rules
 from rules import Access, Edit, Settings
 
@@ -11,6 +12,7 @@ def read_profile(db):
 
 
 def save_items(db, items):
+    pieces.check(items)
     db.cursor().executemany(
         """
         insert into items (name, value) values (%s, %s)
@@ -47,6 +49,7 @@ def set_access(db, item, access):
 def submit(db, changes, now, author="", show_author=False, message=""):
     settings = read_settings(db)
     pending = rules.needs_review(changes, settings)
+    pieces.check(changes)
     row = db.execute(
         """
         insert into edits

@@ -70,8 +70,9 @@ def test_new_duration_only_applies_to_new_edits(open_db):
 
 
 def test_refused_edit_is_not_saved(open_db):
-    with pytest.raises(EditRefused):
-        storage.submit(open_db, {"links": "x"}, at(0))
+    for changes in ({"links": "x"}, {"card.color": 1}):
+        with pytest.raises(EditRefused):
+            storage.submit(open_db, changes, at(0))
     assert storage.history(open_db) == []
 
 

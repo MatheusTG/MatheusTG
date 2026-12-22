@@ -5,7 +5,19 @@ import psycopg
 import pytest
 from psycopg.conninfo import make_conninfo
 
+from pieces import PIECES, Piece, Text
+
 SCHEMA = Path(__file__).parent.parent / "schema.sql"
+
+
+def draw_card(theme, color, phrase):
+    return f"<svg>{theme} {color} {phrase}</svg>"
+
+
+@pytest.fixture(autouse=True)
+def card(monkeypatch):
+    options = {"color": Text("blue", 10), "phrase": Text("Hello", 20)}
+    monkeypatch.setitem(PIECES, "card", Piece(draw_card, options))
 
 
 @pytest.fixture
