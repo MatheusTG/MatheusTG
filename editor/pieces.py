@@ -9,6 +9,7 @@ from drawings import (
     divider,
     journey,
     now,
+    repos,
     signature,
     stats,
     title,
@@ -85,6 +86,7 @@ PIECES = {
         toolkit.draw, {"source": Text("idea", 12), "target": Text("product", 12)}
     ),
     "stats": Piece(stats.draw, {}),
+    "repos": Piece(repos.draw, {}),
     "journey": Piece(journey.draw, {}),
     "divider": Piece(divider.draw, {"label": Text("reading rows", 14)}),
     "toolkit-title": Piece(title.draw, {"text": Text("Toolkit", 26)}),
