@@ -28,7 +28,7 @@ def test_free_edit_is_live_until_its_time_is_up(open_db):
 
 
 def test_reviewed_edit_counts_time_from_the_approval(open_db):
-    edit = storage.submit(open_db, {"card.phrase": "Hi"}, at(0), "visitor")
+    edit = storage.submit(open_db, {"card.phrase": "Hi"}, at(0), "visitor")["id"]
     assert storage.on_air(open_db, at(1)).items["card.phrase"] == "Hello"
     storage.approve(open_db, edit, at(300))
     assert storage.on_air(open_db, at(359)).items["card.phrase"] == "Hi"
@@ -36,7 +36,7 @@ def test_reviewed_edit_counts_time_from_the_approval(open_db):
 
 
 def test_approving_twice_does_not_restart_the_clock(open_db):
-    edit = storage.submit(open_db, {"card.phrase": "Hi"}, at(0), "visitor")
+    edit = storage.submit(open_db, {"card.phrase": "Hi"}, at(0), "visitor")["id"]
     storage.approve(open_db, edit, at(10))
     storage.approve(open_db, edit, at(50))
     assert storage.on_air(open_db, at(50)).until == at(70)
@@ -44,7 +44,7 @@ def test_approving_twice_does_not_restart_the_clock(open_db):
 
 def test_late_approval_goes_on_top_of_newer_edits(open_db):
     storage.set_access(open_db, "card.color", Access.REVIEW)
-    first = storage.submit(open_db, {"card.color": "coral"}, at(0), "visitor")
+    first = storage.submit(open_db, {"card.color": "coral"}, at(0), "visitor")["id"]
     storage.set_access(open_db, "card.color", Access.FREE)
     storage.submit(open_db, {"card.color": "green"}, at(5), "visitor")
     storage.approve(open_db, first, at(10))
@@ -52,8 +52,8 @@ def test_late_approval_goes_on_top_of_newer_edits(open_db):
 
 
 def test_removed_edit_leaves_the_air_and_can_not_be_approved(open_db):
-    live = storage.submit(open_db, {"card.color": "green"}, at(0), "visitor")
-    rejected = storage.submit(open_db, {"card.phrase": "Hi"}, at(0), "visitor")
+    live = storage.submit(open_db, {"card.color": "green"}, at(0), "visitor")["id"]
+    rejected = storage.submit(open_db, {"card.phrase": "Hi"}, at(0), "visitor")["id"]
     storage.remove(open_db, live)
     storage.remove(open_db, rejected)
     storage.approve(open_db, rejected, at(1))

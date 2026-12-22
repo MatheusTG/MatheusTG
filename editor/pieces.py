@@ -1,6 +1,6 @@
 import re
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 
 import banner
 import signature
@@ -39,6 +39,18 @@ PIECES = {
     ),
     "signature": Piece(signature.draw, {}, signed=True),
 }
+
+
+def catalog():
+    return {
+        name: {option: asdict(text) for option, text in piece.options.items()}
+        for name, piece in PIECES.items()
+    }
+
+
+def item_names():
+    options = [f"{name}.{option}" for name in PIECES for option in PIECES[name].options]
+    return ["order", *options, *(f"{name}.link" for name in PIECES)]
 
 
 def check(items):

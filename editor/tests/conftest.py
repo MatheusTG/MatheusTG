@@ -42,6 +42,7 @@ def db(database_url):
 @pytest.fixture
 def serve(database_url, monkeypatch):
     monkeypatch.setenv("DATABASE_URL", database_url)
+    monkeypatch.setenv("VISITOR_KEY", "visitor key")
     servers = []
 
     def start(handler):

@@ -8,5 +8,5 @@ dependencies = ["psycopg[binary]>=3.2"]
 dev = ["pytest"]
 
 [tool.pytest.ini_options]
-pythonpath = ["."]
+pythonpath = [".", "tests"]
 testpaths = ["tests"]

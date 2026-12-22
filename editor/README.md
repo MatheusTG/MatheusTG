@@ -16,10 +16,15 @@ is on air and restarts the clock; when the time is up, the owner's version comes
 - `api/slot.py`: the image of a slot, from 1 to 12, as in `/api/slot?n=1&theme=dark`;
   `&phone=1` asks for the narrow version
 - `api/link.py`: sends whoever clicks a slot to its link, as in `/api/link?n=1`
+- `api/readme.py`: what the editor needs to open: what is on air, the pieces and the permissions
+- `api/edit.py`: receives the edit of a visitor
 - `web.py`: what the addresses share
 
-The server reads the database address from `DATABASE_URL`. Create the tables once with
-`psql "$DATABASE_URL" -f schema.sql`.
+Create the tables once with `psql "$DATABASE_URL" -f schema.sql`. The server reads:
+
+- `DATABASE_URL`: address of the Postgres database
+- `VISITOR_KEY`: any long random text; it turns the address of a visitor into a code, used to limit
+  edits and erased after a day
 
 ## Tests
 

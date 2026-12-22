@@ -66,19 +66,18 @@ def submit(db, changes, now, sender, author="", show_author=False, message=""):
     pieces.check(changes)
     texts.check(changes, author, message, settings.blocked_words)
     check_limit(db, sender, settings.hourly_limit, now)
-    row = db.execute(
+    return db.cursor(row_factory=dict_row).execute(
         """
         insert into edits
             (changes, author, show_author, sender, message, status, sent_at, live_at, duration)
         values (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-        returning id
+        returning id, status
         """,
         [
             Jsonb(changes), author, show_author, sender, message,
             "pending" if pending else "live", now, None if pending else now, settings.duration,
         ],
     ).fetchone()
-    return row[0]
 
 
 def check_limit(db, sender, limit, now):
