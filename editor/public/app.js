@@ -468,6 +468,11 @@ document.querySelector(".bar").addEventListener("click", ({ target }) => {
   renderCanvas();
 });
 makeSortable($("canvas"), move);
+$("canvas").addEventListener("click", ({ target }) => {
+  if (selected === null || target.closest(".piece, .add")) return;
+  selected = null;
+  render();
+});
 $("undo").addEventListener("click", () => {
   draft.undo();
   if (selected >= draft.get("order").length) selected = null;
