@@ -1,0 +1,26 @@
+create table settings (
+    only_row boolean primary key default true check (only_row),
+    visitors boolean not null default false,
+    duration interval not null default '1 hour' check (duration > interval '0')
+);
+
+insert into settings default values;
+
+create table items (
+    name text primary key,
+    value jsonb,  -- null until the owner sets it: an item can have permissions before a value
+    access text not null default 'blocked' check (access in ('blocked', 'review', 'free'))
+);
+
+create table edits (
+    id integer generated always as identity primary key,
+    changes jsonb not null,
+    author varchar(24) not null,
+    show_author boolean not null,
+    message varchar(500) not null,
+    status text not null check (status in ('pending', 'live', 'removed')),
+    sent_at timestamptz not null,
+    live_at timestamptz,
+    duration interval not null,
+    check (status <> 'live' or live_at is not null)
+);
