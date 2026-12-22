@@ -12,7 +12,7 @@ is on air and restarts the clock; when the time is up, the owner's version comes
 - `pieces.py`: the pieces, the values each one accepts and what each slot draws
 - `drawings/`: one file for each piece, and `svg.py` with what they share, like colors and fonts
 - `repos.json`: the repositories of the table, updated by hand
-- `stats.json`: the GitHub numbers, in the format that `generator/collect.py` writes
+- `stats.json`: the GitHub numbers, which `collect.py` updates every day in a GitHub Action
 - `api/slot.py`: the image of a slot, from 1 to 16, as in `/api/slot?n=1&theme=dark`;
   `&phone=1` asks for the narrow version
 - `api/link.py`: sends whoever clicks a slot to its link, as in `/api/link?n=1`
