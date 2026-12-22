@@ -2,7 +2,7 @@ import re
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 
-from drawings import banner, divider, now, signature, title, toolkit
+from drawings import banner, divider, now, signature, stats, title, toolkit
 from drawings.svg import EMPTY
 from rules import EditRefused
 
@@ -46,6 +46,7 @@ PIECES = {
     "toolkit": Piece(
         toolkit.draw, {"source": Text("idea", 12), "target": Text("product", 12)}
     ),
+    "stats": Piece(stats.draw, {}),
     "divider": Piece(divider.draw, {"label": Text("reading rows", 14)}),
     "toolkit-title": Piece(title.draw, {"text": Text("Toolkit", 26)}),
     "stats-title": Piece(title.draw, {"text": Text("My GitHub, as a dataset", 26)}),

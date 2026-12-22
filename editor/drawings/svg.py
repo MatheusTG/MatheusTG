@@ -17,6 +17,7 @@ COLORS = {
     },
 }
 SANS, MONO = "space-grotesk,sans-serif", "jetbrains-mono,monospace"
+SERIF, ITALIC = "newsreader,serif", "newsreader-italic,serif"
 EMPTY = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>'
 LESS_MOTION = (
     ".still{display:none}@media (prefers-reduced-motion:reduce){"
