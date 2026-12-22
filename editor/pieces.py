@@ -2,7 +2,7 @@ import re
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 
-from drawings import banner, divider, now, signature, title
+from drawings import banner, divider, now, signature, title, toolkit
 from drawings.svg import EMPTY
 from rules import EditRefused
 
@@ -42,6 +42,9 @@ PIECES = {
             "research": Text("Finding the rules a table should obey", 38),
             "learning": Text("Machine learning", 20),
         },
+    ),
+    "toolkit": Piece(
+        toolkit.draw, {"source": Text("idea", 12), "target": Text("product", 12)}
     ),
     "divider": Piece(divider.draw, {"label": Text("reading rows", 14)}),
     "toolkit-title": Piece(title.draw, {"text": Text("Toolkit", 26)}),
