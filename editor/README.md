@@ -19,6 +19,8 @@ is on air and restarts the clock; when the time is up, the owner's version comes
 - `api/edit.py`: receives the edit of a visitor
 - `api/owner.py`: history, private messages, approvals and settings, for the owner only
 - `api/preview.py`: draws a draft before it is published
+- `api/login.py` and `api/logout.py`: the owner signs in with GitHub, and only that account gets in
+- `session.py`: the cookie that keeps the owner signed in for 30 days
 - `web.py`: what the addresses share
 - `public/`: the page of the editor, for visitors and for the owner
 
@@ -27,7 +29,10 @@ Create the tables once with `psql "$DATABASE_URL" -f schema.sql`. The server rea
 - `DATABASE_URL`: address of the Postgres database
 - `VISITOR_KEY`: any long random text; it turns the address of a visitor into a code, used to limit
   edits and erased after a day
-- `OWNER_KEY`: stands in for the login until there is one; without it, nobody gets in as the owner
+- `SESSION_KEY`: another long random text, which signs the session of the owner; changing it signs
+  the owner out everywhere
+- `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`: from an OAuth app created in GitHub's settings, with
+  `<address of the editor>/api/login` as its callback URL
 
 `python dev.py` runs everything on <http://localhost:8000>.
 

@@ -18,4 +18,5 @@ class handler(Handler):
             "access": {item: settings.access_to(item) for item in pieces.item_names()},
             "pieces": pieces.catalog(),
             "slots": pieces.SLOTS,
+            "owner": self.is_owner,
         })
