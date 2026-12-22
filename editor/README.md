@@ -1,0 +1,20 @@
+# README editor
+
+Server side of an online editor for this profile. The owner builds the README from pieces, and
+visitors can change what the owner allows, for a limited time. No edit becomes a commit.
+
+Each item is `blocked`, `review` (waits for the owner) or `free`. A new edit builds on the one that
+is on air and restarts the clock; when the time is up, the owner's version comes back.
+
+- `rules.py`: who can change what, and what is on air at a given time
+- `storage.py` and `schema.sql`: profile, permissions, settings and edits, in Postgres
+
+## Tests
+
+Run them inside this folder. They need a Postgres database, where they create and drop a schema
+called `editor_test`.
+
+```sh
+pip install "psycopg[binary]" pytest
+TEST_DATABASE_URL=postgresql://localhost/postgres pytest
+```
