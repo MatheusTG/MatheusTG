@@ -2,6 +2,7 @@ import base64
 from functools import cache
 from html import escape
 from pathlib import Path
+from textwrap import wrap
 
 COLORS = {
     "dark": {
@@ -50,8 +51,16 @@ class Picture:
         self.fonts.add("space-grotesk")
         self.add(
             f'<text x="{x:g}" y="{y:g}" font-family="space-grotesk,sans-serif" '
-            f'font-size="{size:g}" font-weight="{weight}" fill="{self.colors[color]}">{escape(content)}</text>'
+            f'font-size="{size:g}" font-weight="{weight}" fill="{self.colors[color]}">'
+            f"{escape(content)}</text>"
         )
+
+    def paragraph(self, x, y, size, content, letters, color="ink", weight=500):
+        """Breaks lines to fit that many letters, and returns where the next line would go."""
+        for line in wrap(content, letters):
+            self.text(x, y, size, line, color, weight)
+            y += size * 1.4
+        return y
 
     def svg(self):
         fonts = "".join(font_face(font) for font in sorted(self.fonts))

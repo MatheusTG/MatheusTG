@@ -38,3 +38,11 @@ def test_has_a_version_without_motion():
     still = root.find(f".//{SVG}g[@class='still']")
     assert len(still) == 18 + 27
     assert still.find(f".//{SVG}animate") is None
+
+
+def test_phone_version_breaks_long_lines():
+    svg = pieces.render({"order": ["banner"], "banner.role": "data " * 7}, 1, "dark", phone=True)
+    root = ElementTree.fromstring(svg)
+    assert root.get("width") == "440"
+    texts = [text.text for text in root.iter(f"{SVG}text")]
+    assert texts[1:3] == ["data data data data data", "data data"]

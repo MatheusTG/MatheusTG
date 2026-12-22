@@ -58,7 +58,7 @@ def is_option(item, value):
     return PIECES[name].options[option].accepts(value)
 
 
-def render(items, slot, theme):
+def render(items, slot, theme, phone=False):
     order = items.get("order", [])
     if slot > len(order):
         return EMPTY
@@ -68,4 +68,4 @@ def render(items, slot, theme):
         option: items.get(f"{name}.{option}", text.default)
         for option, text in piece.options.items()
     }
-    return piece.draw(theme, **options)
+    return piece.draw(theme, phone, **options)

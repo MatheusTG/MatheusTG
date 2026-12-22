@@ -19,7 +19,7 @@ class handler(BaseHTTPRequestHandler):  # Vercel looks for this name
             return
         with psycopg.connect(os.environ["DATABASE_URL"]) as db:
             shown = storage.on_air(db, datetime.now(UTC))
-        svg = pieces.render(shown.items, int(slot), theme).encode()
+        svg = pieces.render(shown.items, int(slot), theme, query.get("phone") == "1").encode()
         self.send_response(200)
         self.send_header("Content-Type", "image/svg+xml; charset=utf-8")
         # GitHub's image proxy only asks for a new copy when it sees these

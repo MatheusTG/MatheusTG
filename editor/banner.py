@@ -1,8 +1,6 @@
 from scenes import DOTS, SCENES, THREADS
 from svg import Picture
 
-WIDTH, HEIGHT = 880, 310
-
 # each scene sways for a while and then turns into the next; the last frame closes the loop
 SWAY, TURN = 3.2, 4.2
 SECONDS = len(SCENES) * (SWAY + TURN)
@@ -80,11 +78,12 @@ def threads_and_dots(colors, moving):
     )
 
 
-def draw(theme, name, role, tagline):
-    p = Picture(WIDTH, HEIGHT, theme, f"{name}, {role}")
+def draw(theme, phone, name, role, tagline):
+    width, height = (440, 364) if phone else (880, 310)
+    p = Picture(width, height, theme, f"{name}, {role}")
     card, blue = p.colors["card"], p.colors["blue"]
     p.define(f"""\
-<clipPath id="corners"><path d="M0 14a14 14 0 0 1 14-14h852a14 14 0 0 1 14 14v296H0z"/></clipPath>
+<clipPath id="corners"><rect width="{width}" height="{height + 14}" rx="14"/></clipPath>
 <linearGradient id="vanish" x2="0" y2="1">
 <stop offset=".52" stop-color="#fff"/>
 <stop offset=".66" stop-color="#fff" stop-opacity=".8"/>
@@ -92,7 +91,7 @@ def draw(theme, name, role, tagline):
 <stop offset=".91" stop-color="#fff" stop-opacity=".1"/>
 <stop offset="1" stop-color="#fff" stop-opacity="0"/>
 </linearGradient>
-<mask id="bottom"><rect width="{WIDTH}" height="{HEIGHT}" fill="url(#vanish)"/></mask>
+<mask id="bottom"><rect width="{width}" height="{height}" fill="url(#vanish)"/></mask>
 <radialGradient id="glow">
 <stop stop-color="{blue}" stop-opacity=".22"/>
 <stop offset="1" stop-color="{blue}" stop-opacity="0"/>
@@ -102,13 +101,21 @@ def draw(theme, name, role, tagline):
 </linearGradient>""")
     p.add(f"""\
 <g clip-path="url(#corners)"><g mask="url(#bottom)">
-<rect width="{WIDTH}" height="{HEIGHT}" fill="{card}"/>
+<rect width="{width}" height="{height}" fill="{card}"/>
+<g{' transform="translate(-440 90)"' if phone else ""}>
 <rect x="440" y="-30" width="460" height="340" fill="url(#glow)"/>
 <g class="moving">{threads_and_dots(p.colors, moving=True)}</g>
 <g class="still">{threads_and_dots(p.colors, moving=False)}</g>
-<rect width="560" height="{HEIGHT}" fill="url(#behind-text)"/>
-</g></g>""")
-    p.text(40, 118, 52, name, weight=700)
-    p.text(40, 158, 24, role, "blue", 700)
-    p.text(40, 190, 16.5, tagline, "mute")
+</g>""")
+    if not phone:
+        p.add(f'<rect width="560" height="{height}" fill="url(#behind-text)"/>')
+    p.add("</g></g>")
+    if phone:
+        p.text(28, 58, 42, name, weight=700)
+        y = p.paragraph(28, 92, 24, role, 28, "blue", 700)
+        p.paragraph(28, y - 4, 16, tagline, 46, "mute")
+    else:
+        p.text(40, 118, 52, name, weight=700)
+        p.text(40, 158, 24, role, "blue", 700)
+        p.text(40, 190, 16.5, tagline, "mute")
     return p.svg()

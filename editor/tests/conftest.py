@@ -10,8 +10,8 @@ from pieces import PIECES, Piece, Text
 SCHEMA = Path(__file__).parent.parent / "schema.sql"
 
 
-def draw_card(theme, color, phrase):
-    return f"<svg>{theme} {color} {phrase}</svg>"
+def draw_card(theme, phone, color, phrase):
+    return f"<svg>{theme}{' phone' if phone else ''} {color} {phrase}</svg>"
 
 
 @pytest.fixture(autouse=True)

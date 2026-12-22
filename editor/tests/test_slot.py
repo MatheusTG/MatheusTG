@@ -35,6 +35,10 @@ def test_serves_an_svg_that_is_never_cached(slot_url):
     assert "no-store" in headers["Cache-Control"]
 
 
+def test_phone_gets_its_own_version(slot_url):
+    assert fetch(f"{slot_url}?n=1&theme=dark&phone=1")[0] == "<svg>dark phone blue Hello</svg>"
+
+
 def test_empty_slot_is_an_invisible_image(slot_url):
     svg, headers = fetch(f"{slot_url}?n=12&theme=light")
     assert svg == EMPTY

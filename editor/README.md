@@ -10,8 +10,10 @@ is on air and restarts the clock; when the time is up, the owner's version comes
 - `storage.py` and `schema.sql`: profile, permissions, settings and edits, in Postgres
 - `texts.py`: limits and blocked words for what visitors write; the list of words is a setting
 - `pieces.py`: the pieces, the values each one accepts and what each slot draws
-- `banner.py` and `scenes.py`: the animated banner, with its font in `fonts/`
-- `api/slot.py`: the image of a slot, from 1 to 12, as in `/api/slot?n=1&theme=dark`
+- `svg.py`: what the drawings share, like colors and the fonts in `fonts/`
+- `banner.py` and `scenes.py`: the animated banner
+- `api/slot.py`: the image of a slot, from 1 to 12, as in `/api/slot?n=1&theme=dark`;
+  `&phone=1` asks for the narrow version
 
 The server reads the database address from `DATABASE_URL`. Create the tables once with
 `psql "$DATABASE_URL" -f schema.sql`.
