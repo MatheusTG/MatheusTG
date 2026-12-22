@@ -1,9 +1,11 @@
+from datetime import timedelta
+
 from psycopg.rows import class_row, dict_row
 from psycopg.types.json import Jsonb
 
 import pieces
 import rules
-from rules import Access, Edit, Settings
+from rules import Access, Edit, EditRefused, Settings
 
 
 def read_profile(db):
@@ -23,9 +25,11 @@ def save_items(db, items):
 
 
 def read_settings(db):
-    visitors, duration = db.execute("select visitors, duration from settings").fetchone()
+    settings = db.cursor(row_factory=dict_row).execute(
+        "select visitors, duration, hourly_limit from settings"
+    )
     access = db.execute("select name, access from items").fetchall()
-    return Settings(visitors, duration, {name: Access(level) for name, level in access})
+    return Settings(**settings.fetchone(), access={name: Access(level) for name, level in access})
 
 
 def set_visitors(db, allowed):
@@ -34,6 +38,10 @@ def set_visitors(db, allowed):
 
 def set_duration(db, duration):
     db.execute("update settings set duration = %s", [duration])
+
+
+def set_hourly_limit(db, limit):
+    db.execute("update settings set hourly_limit = %s", [limit])
 
 
 def set_access(db, item, access):
@@ -46,23 +54,34 @@ def set_access(db, item, access):
     )
 
 
-def submit(db, changes, now, author="", show_author=False, message=""):
+def submit(db, changes, now, sender, author="", show_author=False, message=""):
     settings = read_settings(db)
     pending = rules.needs_review(changes, settings)
     pieces.check(changes)
+    check_limit(db, sender, settings.hourly_limit, now)
     row = db.execute(
         """
         insert into edits
-            (changes, author, show_author, message, status, sent_at, live_at, duration)
-        values (%s, %s, %s, %s, %s, %s, %s, %s)
+            (changes, author, show_author, sender, message, status, sent_at, live_at, duration)
+        values (%s, %s, %s, %s, %s, %s, %s, %s, %s)
         returning id
         """,
         [
-            Jsonb(changes), author, show_author, message,
+            Jsonb(changes), author, show_author, sender, message,
             "pending" if pending else "live", now, None if pending else now, settings.duration,
         ],
     ).fetchone()
     return row[0]
+
+
+def check_limit(db, sender, limit, now):
+    db.execute("update edits set sender = null where sent_at <= %s", [now - timedelta(days=1)])
+    recent = db.execute(
+        "select count(*) from edits where sender = %s and sent_at > %s",
+        [sender, now - timedelta(hours=1)],
+    ).fetchone()[0]
+    if recent >= limit:
+        raise EditRefused("too many edits, try again later")
 
 
 def approve(db, edit_id, now):

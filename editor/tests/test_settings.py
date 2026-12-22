@@ -30,4 +30,7 @@ def test_access_and_value_do_not_overwrite_each_other(db):
 def test_owner_opens_the_editor_for_a_while(db):
     storage.set_visitors(db, True)
     storage.set_duration(db, timedelta(days=2, minutes=30))
-    assert storage.read_settings(db) == Settings(True, timedelta(days=2, minutes=30))
+    storage.set_hourly_limit(db, 20)
+    assert storage.read_settings(db) == Settings(
+        visitors=True, duration=timedelta(days=2, minutes=30), hourly_limit=20
+    )

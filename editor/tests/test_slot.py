@@ -44,7 +44,7 @@ def test_empty_slot_is_an_invisible_image(slot_url):
 def test_visitor_edit_shows_on_the_next_request(slot_url, db):
     storage.set_visitors(db, True)
     storage.set_access(db, "card.color", Access.FREE)
-    storage.submit(db, {"card.color": "green"}, datetime.now(UTC))
+    storage.submit(db, {"card.color": "green"}, datetime.now(UTC), "visitor")
     db.commit()
     assert fetch(f"{slot_url}?n=1&theme=dark")[0] == "<svg>dark green Hello</svg>"
 

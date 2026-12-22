@@ -17,6 +17,7 @@ class EditRefused(Exception):
 class Settings:
     visitors: bool = False
     duration: timedelta = timedelta(hours=1)
+    hourly_limit: int = 5
     access: dict[str, Access] = field(default_factory=dict)
 
     def access_to(self, item):
