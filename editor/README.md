@@ -44,6 +44,9 @@ To receive the emails, it also reads:
 
 `python dev.py` runs everything on <http://localhost:8000>.
 
+Once it is online, `python readme_block.py <address of the editor>` prints the block that goes in the
+profile's README. It never changes after that: the pieces do.
+
 ## Tests
 
 Run them inside this folder. They need a Postgres database, where they create and drop a schema

@@ -1,0 +1,18 @@
+import re
+from html import unescape
+
+from client import ask
+
+import storage
+from dev import handler
+from pieces import SLOTS
+from readme_block import block
+
+
+def test_every_address_of_the_block_exists(serve, db):
+    storage.save_items(db, {"order": ["card"]})
+    db.commit()
+    text = block(serve(handler))
+    images = [unescape(url) for url in re.findall(r'(?:src|srcset)="([^"]+)"', text)]
+    assert len(images) == SLOTS * 4
+    assert {ask(url)[0] for url in images[:4] + images[-4:]} == {200}
