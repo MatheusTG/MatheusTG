@@ -31,6 +31,12 @@ def test_goes_to_the_profile_when_there_is_no_link(follow, slot):
     assert follow(slot) == (302, "https://github.com/MatheusTG")
 
 
+def test_some_pieces_come_with_a_link(follow, db):
+    storage.save_items(db, {"order": ["linkedin"]})
+    db.commit()
+    assert follow(1) == (302, "https://www.linkedin.com/in/matheus-teodoro-garcia")
+
+
 def test_a_cleared_link_goes_to_the_profile(follow, db):
     storage.save_items(db, {"card.link": ""})
     db.commit()

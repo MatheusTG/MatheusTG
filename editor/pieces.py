@@ -5,6 +5,7 @@ from dataclasses import asdict, dataclass
 from drawings import (
     about,
     banner,
+    button,
     divider,
     journey,
     now,
@@ -64,6 +65,15 @@ PIECES = {
             ),
         },
     ),
+    "linkedin": Piece(
+        button.draw,
+        {"label": Text("LinkedIn", 14)},
+        link="https://www.linkedin.com/in/matheus-teodoro-garcia",
+    ),
+    "email": Piece(
+        button.draw, {"label": Text("Email", 14)}, link="mailto:matheusteodorogarcia@gmail.com"
+    ),
+    "lattes": Piece(button.draw, {"label": Text("Lattes", 14)}),
     "now": Piece(
         now.draw,
         {
