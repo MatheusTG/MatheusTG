@@ -8,6 +8,11 @@ is on air and restarts the clock; when the time is up, the owner's version comes
 
 - `rules.py`: who can change what, and what is on air at a given time
 - `storage.py` and `schema.sql`: profile, permissions, settings and edits, in Postgres
+- `pieces.py`: the pieces, the values each one accepts and what each slot draws
+- `api/slot.py`: the image of a slot, from 1 to 12, as in `/api/slot?n=1&theme=dark`
+
+The server reads the database address from `DATABASE_URL`. Create the tables once with
+`psql "$DATABASE_URL" -f schema.sql`.
 
 ## Tests
 
