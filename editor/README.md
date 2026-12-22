@@ -12,6 +12,7 @@ is on air and restarts the clock; when the time is up, the owner's version comes
 - `pieces.py`: the pieces, the values each one accepts and what each slot draws
 - `svg.py`: what the drawings share, like colors and the fonts in `fonts/`
 - `banner.py` and `scenes.py`: the animated banner
+- `signature.py`: the name of the last editor, for those who chose to show it
 - `api/slot.py`: the image of a slot, from 1 to 12, as in `/api/slot?n=1&theme=dark`;
   `&phone=1` asks for the narrow version
 - `api/link.py`: sends whoever clicks a slot to its link, as in `/api/link?n=1`

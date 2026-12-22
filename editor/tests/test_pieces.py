@@ -23,7 +23,7 @@ def test_slot_without_a_piece_is_invisible(items):
         {"order": ["card"] * 12},
         {"order": []},
         {"card.color": "", "card.phrase": "Olá, 你好 <b>"},
-        {"card.link": "https://example.com/a?b=c#d"},
+        {"card.link": "https://example.com/a?b=c#d", "signature.link": "https://example.com"},
     ],
 )
 def test_accepts_known_items(items):

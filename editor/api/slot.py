@@ -11,5 +11,5 @@ class handler(Handler):  # Vercel looks for this name
             return
         phone = self.query.get("phone") == "1"
         shown = self.on_air()
-        svg = pieces.render(shown.items, self.slot, theme, phone)
+        svg = pieces.render(shown.items, self.slot, theme, phone, shown.author)
         self.reply(200, svg.encode(), [("Content-Type", "image/svg+xml; charset=utf-8")])

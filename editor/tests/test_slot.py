@@ -29,6 +29,18 @@ def test_serves_an_svg_that_is_never_cached(slot_url):
     assert "no-store" in headers["Cache-Control"]
 
 
+def test_signature_shows_the_last_editor(slot_url, db):
+    storage.save_items(db, {"order": ["card", "signature"]})
+    storage.set_visitors(db, True)
+    storage.set_access(db, "card.color", Access.FREE)
+    db.commit()
+    assert fetch(f"{slot_url}?n=2&theme=dark")[0] == EMPTY
+    change = {"card.color": "green"}
+    storage.submit(db, change, datetime.now(UTC), "visitor", "Ana <3", show_author=True)
+    db.commit()
+    assert "Last edited by Ana &lt;3" in fetch(f"{slot_url}?n=2&theme=dark")[0]
+
+
 def test_phone_gets_its_own_version(slot_url):
     assert fetch(f"{slot_url}?n=1&theme=dark&phone=1")[0] == "<svg>dark phone blue Hello</svg>"
 

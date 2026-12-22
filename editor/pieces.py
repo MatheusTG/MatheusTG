@@ -3,6 +3,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 import banner
+import signature
 from rules import EditRefused
 from svg import EMPTY
 
@@ -24,6 +25,7 @@ class Text:
 class Piece:
     draw: Callable
     options: dict[str, Text]
+    signed: bool = False  # drawn with the name of the last editor
 
 
 PIECES = {
@@ -35,6 +37,7 @@ PIECES = {
             "tagline": Text("High-performance data processing · CS @ UTFPR", 52),
         },
     ),
+    "signature": Piece(signature.draw, {}, signed=True),
 }
 
 
@@ -80,7 +83,7 @@ def link(items, slot):
     return items.get(f"{piece_in(items, slot)}.link", PROFILE_URL)
 
 
-def render(items, slot, theme, phone=False):
+def render(items, slot, theme, phone=False, author=""):
     name = piece_in(items, slot)
     if name is None:
         return EMPTY
@@ -89,4 +92,6 @@ def render(items, slot, theme, phone=False):
         option: items.get(f"{name}.{option}", text.default)
         for option, text in piece.options.items()
     }
+    if piece.signed:
+        options["author"] = author
     return piece.draw(theme, phone, **options)
