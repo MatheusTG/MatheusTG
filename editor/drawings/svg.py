@@ -18,6 +18,7 @@ COLORS = {
 }
 SANS, MONO = "space-grotesk,sans-serif", "jetbrains-mono,monospace"
 SERIF, ITALIC = "newsreader,serif", "newsreader-italic,serif"
+SPACE_BELOW = 10  # GitHub removes styles, so the space between pieces comes in the image
 EMPTY = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>'
 LESS_MOTION = (
     ".still{display:none}@media (prefers-reduced-motion:reduce){"
@@ -120,10 +121,11 @@ class Picture:
         return y
 
     def svg(self):
+        height = self.height + SPACE_BELOW
         css = "".join([*map(font_face, sorted(self.fonts)), *self.animations, LESS_MOTION])
         return (
-            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {self.width} {self.height}" '
-            f'width="{self.width}" height="{self.height}" role="img">'
+            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {self.width} {height}" '
+            f'width="{self.width}" height="{height}" role="img">'
             f"<title>{escape(self.title)}</title><style>{css}</style>"
             f"<defs>{''.join(self.definitions)}</defs>{''.join(self.parts)}</svg>\n"
         )

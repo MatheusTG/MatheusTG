@@ -74,7 +74,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; min-height: 0
 .readme {
   display: flex;
   flex-wrap: wrap;
-  gap: 16px 8px;
+  gap: 6px 4px;
   max-width: 948px;
   margin: 0 auto;
   padding: 32px;
@@ -106,10 +106,10 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; min-height: 0
   border-radius: 2px;
   background: #4493f8;
 }
-.drop-before::after { inset: -10px 0 auto; }
-.drop-after::after { inset: auto 0 -10px; }
-.beside.drop-before::after { inset: 0 auto 0 -6px; width: 4px; height: auto; }
-.beside.drop-after::after { inset: 0 -6px 0 auto; width: 4px; height: auto; }
+.drop-before::after { inset: -5px 0 auto; }
+.drop-after::after { inset: auto 0 -5px; }
+.beside.drop-before::after { inset: 0 auto 0 -4px; width: 4px; height: auto; }
+.beside.drop-after::after { inset: 0 -4px 0 auto; width: 4px; height: auto; }
 .piece .missing { display: block; padding: 6px; text-align: left; font-size: 14px; opacity: .75; }
 .tools {
   position: absolute;
