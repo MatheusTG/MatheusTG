@@ -5,6 +5,7 @@ from psycopg.types.json import Jsonb
 
 import pieces
 import rules
+import texts
 from rules import Access, Edit, EditRefused, Settings
 
 
@@ -26,7 +27,7 @@ def save_items(db, items):
 
 def read_settings(db):
     settings = db.cursor(row_factory=dict_row).execute(
-        "select visitors, duration, hourly_limit from settings"
+        "select visitors, duration, hourly_limit, blocked_words from settings"
     )
     access = db.execute("select name, access from items").fetchall()
     return Settings(**settings.fetchone(), access={name: Access(level) for name, level in access})
@@ -44,6 +45,11 @@ def set_hourly_limit(db, limit):
     db.execute("update settings set hourly_limit = %s", [limit])
 
 
+def set_blocked_words(db, words):
+    normalized = {texts.normalize(word) for word in words} - {""}
+    db.execute("update settings set blocked_words = %s", [sorted(normalized)])
+
+
 def set_access(db, item, access):
     db.execute(
         """
@@ -58,6 +64,7 @@ def submit(db, changes, now, sender, author="", show_author=False, message=""):
     settings = read_settings(db)
     pending = rules.needs_review(changes, settings)
     pieces.check(changes)
+    texts.check(changes, author, message, settings.blocked_words)
     check_limit(db, sender, settings.hourly_limit, now)
     row = db.execute(
         """

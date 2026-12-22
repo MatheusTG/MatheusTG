@@ -2,7 +2,8 @@ create table settings (
     only_row boolean primary key default true check (only_row),
     visitors boolean not null default false,
     duration interval not null default '1 hour' check (duration > interval '0'),
-    hourly_limit integer not null default 5 check (hourly_limit > 0)
+    hourly_limit integer not null default 5 check (hourly_limit > 0),
+    blocked_words text[] not null default '{}'
 );
 
 insert into settings default values;

@@ -1,6 +1,5 @@
 from datetime import UTC, datetime, timedelta
 
-import psycopg
 import pytest
 
 import storage
@@ -84,9 +83,11 @@ def test_history_shows_messages_newest_first(open_db):
     assert (oldest["status"], oldest["message"]) == ("live", "Nice profile!")
 
 
-@pytest.mark.parametrize("text", [{"author": "a" * 25}, {"message": "a" * 501}])
-def test_long_text_is_refused(open_db, text):
-    with pytest.raises(psycopg.errors.StringDataRightTruncation):
+@pytest.mark.parametrize(
+    "text", [{"author": "a" * 25}, {"author": "a\nb"}, {"message": "a" * 501}]
+)
+def test_invalid_name_or_message_is_refused(open_db, text):
+    with pytest.raises(EditRefused):
         storage.submit(open_db, {"card.color": "green"}, at(0), "visitor", **text)
 
 
@@ -104,3 +105,12 @@ def test_sender_is_erased_after_a_day(open_db):
     storage.submit(open_db, {"card.color": "green"}, at(0), "visitor")
     storage.submit(open_db, {"card.color": "green"}, at(24 * 60), "visitor")
     assert [edit["sender"] for edit in storage.history(open_db)] == ["visitor", None]
+
+
+def test_blocked_words_are_refused_in_public_text_only(open_db):
+    storage.set_blocked_words(open_db, ["Rude"])
+    with pytest.raises(EditRefused):
+        storage.submit(open_db, {"card.color": "green"}, at(0), "visitor", author="r u d e")
+    with pytest.raises(EditRefused):
+        storage.submit(open_db, {"card.phrase": "so RÜD3!"}, at(0), "visitor")
+    storage.submit(open_db, {"card.color": "green"}, at(0), "visitor", message="rude")

@@ -18,6 +18,7 @@ class Settings:
     visitors: bool = False
     duration: timedelta = timedelta(hours=1)
     hourly_limit: int = 5
+    blocked_words: list[str] = field(default_factory=list)
     access: dict[str, Access] = field(default_factory=dict)
 
     def access_to(self, item):

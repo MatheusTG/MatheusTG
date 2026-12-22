@@ -34,3 +34,8 @@ def test_owner_opens_the_editor_for_a_while(db):
     assert storage.read_settings(db) == Settings(
         visitors=True, duration=timedelta(days=2, minutes=30), hourly_limit=20
     )
+
+
+def test_blocked_words_are_stored_normalized(db):
+    storage.set_blocked_words(db, ["Não", "nao", "two  words", "!!"])
+    assert storage.read_settings(db).blocked_words == ["nao", "two words"]
