@@ -9,7 +9,7 @@ is on air and restarts the clock; when the time is up, the owner's version comes
 - `rules.py`: who can change what, and what is on air at a given time
 - `storage.py` and `schema.sql`: profile, permissions, settings and edits, in Postgres
 - `texts.py`: limits and blocked words for what visitors write; the list of words is a setting
-- `pieces.py`: the pieces, the values each one accepts and what each slot draws
+- `pieces.py`: the pieces, the designs of each one, the values it accepts and what each slot draws
 - `drawings/`: one file for each piece, and `svg.py` with what they share, like colors and fonts
 - `repos.json`: the repositories of the table, updated by hand
 - `stats.json`: the GitHub numbers, which `collect.py` updates every day in a GitHub Action
@@ -46,6 +46,12 @@ To receive the emails, it also reads:
 
 Once it is online, `python readme_block.py <address of the editor>` prints the block that goes in the
 profile's README. It never changes after that: the pieces do.
+
+## Adding a design
+
+Write a function in the file of the piece, in `drawings/`, that takes `theme`, `phone` and the texts
+of the piece. Then give it a name in the `designs` of that piece, in `pieces.py`, and it shows up in
+the catalog. If it has no place for one of the texts, say so with `hides`.
 
 ## Tests
 

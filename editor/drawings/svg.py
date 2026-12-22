@@ -8,12 +8,12 @@ COLORS = {
     "dark": {
         "card": "#0f1726", "soft": "#17233a", "line": "#26364f",
         "blue": "#4f8dff", "cyan": "#22d3ee", "indigo": "#9aa5ff", "coral": "#ff6b6b",
-        "ink": "#e6edf3", "mute": "#93a3bb",
+        "ink": "#e6edf3", "mute": "#93a3bb", "on-blue": "#07101f",
     },
     "light": {
         "card": "#f3f7ff", "soft": "#ffffff", "line": "#c9d8f0",
         "blue": "#1f6feb", "cyan": "#0a7f9c", "indigo": "#4a55c9", "coral": "#d93a40",
-        "ink": "#0f1726", "mute": "#4a5a73",
+        "ink": "#0f1726", "mute": "#4a5a73", "on-blue": "#ffffff",
     },
 }
 SANS, MONO = "space-grotesk,sans-serif", "jetbrains-mono,monospace"
@@ -51,13 +51,25 @@ class Picture:
     def define(self, markup):
         self.definitions.append(markup)
 
+    def gradient(self, *stops, down=False):
+        """Each stop is a color and its opacity. Returns what goes in "fill"."""
+        name = f"gradient-{len(self.definitions)}"
+        marks = "".join(
+            f'<stop offset="{i / (len(stops) - 1):g}" stop-color="{self.colors[color]}" '
+            f'stop-opacity="{opacity:g}"/>'
+            for i, (color, opacity) in enumerate(stops)
+        )
+        end = 'x2="0" y2="1"' if down else 'x2="1" y2="0"'
+        self.define(f'<linearGradient id="{name}" {end}>{marks}</linearGradient>')
+        return f"url(#{name})"
+
     def add(self, markup):
         self.parts.append(markup)
 
     def rect(self, x, y, width, height, color, radius=0, opacity=1, extra=""):
         self.add(
             f'<rect x="{x:g}" y="{y:g}" width="{width:g}" height="{height:g}" rx="{radius:g}" '
-            f'fill="{self.colors[color]}" opacity="{opacity:g}" {extra}/>'
+            f'fill="{self.colors.get(color, color)}" opacity="{opacity:g}" {extra}/>'
         )
 
     def box(self, x, y, width, height, radius, color="card"):
