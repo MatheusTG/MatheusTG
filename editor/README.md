@@ -1,6 +1,6 @@
 # README editor
 
-Server side of an online editor for this profile. The owner builds the README from pieces, and
+An online editor for this profile. The owner builds the README from pieces, and
 visitors can change what the owner allows, for a limited time. No edit becomes a commit.
 
 Each item is `blocked`, `review` (waits for the owner) or `free`. A new edit builds on the one that
@@ -18,7 +18,9 @@ is on air and restarts the clock; when the time is up, the owner's version comes
 - `api/readme.py`: what the editor needs to open: what is on air, the pieces and the permissions
 - `api/edit.py`: receives the edit of a visitor
 - `api/owner.py`: history, private messages, approvals and settings, for the owner only
+- `api/preview.py`: draws a draft before it is published
 - `web.py`: what the addresses share
+- `public/`: the page of the editor, for visitors and for the owner
 
 Create the tables once with `psql "$DATABASE_URL" -f schema.sql`. The server reads:
 
@@ -26,6 +28,8 @@ Create the tables once with `psql "$DATABASE_URL" -f schema.sql`. The server rea
 - `VISITOR_KEY`: any long random text; it turns the address of a visitor into a code, used to limit
   edits and erased after a day
 - `OWNER_KEY`: stands in for the login until there is one; without it, nobody gets in as the owner
+
+`python dev.py` runs everything on <http://localhost:8000>.
 
 ## Tests
 
@@ -35,4 +39,5 @@ called `editor_test`.
 ```sh
 pip install "psycopg[binary]" pytest
 TEST_DATABASE_URL=postgresql://localhost/postgres pytest
+node --test tests/draft.test.mjs
 ```
