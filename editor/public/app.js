@@ -1,10 +1,10 @@
 import { $, el, label, period } from "./dom.js";
 import { Draft } from "./draft.js";
 import { accessField, accessSelect, editsPanel, visitorsPanel } from "./owner.js";
-import { load, ownerKey, request } from "./server.js";
+import { load, request } from "./server.js";
 
 let readme; // what the server says: what is on air, the pieces and the permissions
-let owner = null; // history and settings, only after entering as the owner
+let owner = null; // history and settings, only for the owner
 let draft;
 let selected = null; // position of a piece in the README
 let tab = "piece";
@@ -21,7 +21,7 @@ function toast(message) {
 
 async function open() {
   readme = await load("/api/readme");
-  owner = ownerKey.get() ? await load("/api/owner") : null;
+  owner = readme.owner ? await load("/api/owner") : null;
 }
 
 async function restart() {
@@ -234,7 +234,7 @@ function renderPanel() {
   $("panel").replaceChildren(
     ...(owner ? [tabs()] : []),
     el("div", { className: "stack" }, ...content),
-    ...(owner ? [] : [ownerButton()]),
+    ...(owner ? [] : [el("a", { href: "/api/login", textContent: "I'm the owner" })]),
   );
 }
 
@@ -251,13 +251,6 @@ function tabs() {
     }),
   );
   return el("div", { className: "tabs", role: "tablist" }, ...buttons);
-}
-
-function ownerButton() {
-  return el("button", {
-    type: "button", className: "quiet", textContent: "I'm the owner",
-    onclick: () => $("login").showModal(),
-  });
 }
 
 function piecePanel() {
@@ -278,6 +271,7 @@ function introduction() {
     return [
       el("p", { textContent: "Pick a piece to change it. Nothing is public until you publish." }),
       accessField(readme, "order", "Who can add, move and remove pieces", ownerDo),
+      el("a", { href: "/api/logout", textContent: "Sign out" }),
     ];
   }
   if (!readme.visitors) {
@@ -337,26 +331,7 @@ async function publish() {
   }
 }
 
-function onSubmit(dialog, send) {
-  const form = $(dialog).querySelector("form");
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const button = form.querySelector(".primary");
-    const error = form.querySelector(".error");
-    button.disabled = true;
-    error.textContent = "";
-    try {
-      await send(form.elements);
-      $(dialog).close();
-      form.reset();
-    } catch (failure) {
-      error.textContent = label(failure.message);
-    }
-    button.disabled = false;
-  });
-}
-
-onSubmit("sign", async ({ author, show_author, message }) => {
+async function sendEdit({ author, show_author, message }) {
   const answer = await request("/api/edit", {
     changes: draft.changes,
     author: author.value.trim(),
@@ -366,17 +341,23 @@ onSubmit("sign", async ({ author, show_author, message }) => {
   const { status: sent } = await answer.json();
   await restart();
   toast(sent === "live" ? "Your edit is on air" : "Sent. It goes on air when Matheus approves it");
-});
+}
 
-onSubmit("login", async ({ key }) => {
-  ownerKey.set(key.value);
+$("sign").querySelector("form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const button = form.querySelector(".primary");
+  const error = form.querySelector(".error");
+  button.disabled = true;
+  error.textContent = "";
   try {
-    await load("/api/owner");
-  } catch (error) {
-    ownerKey.forget();
-    throw error;
+    await sendEdit(form.elements);
+    $("sign").close();
+    form.reset();
+  } catch (failure) {
+    error.textContent = label(failure.message);
   }
-  await restart();
+  button.disabled = false;
 });
 
 // start
@@ -408,6 +389,10 @@ addEventListener("beforeunload", (event) => {
 });
 setInterval(() => draft && renderBar(), 30000);
 
+if (location.search === "?login=refused") {
+  toast("Only Matheus can sign in as the owner");
+  history.replaceState(null, "", "/");
+}
 restart().catch(() => {
   $("canvas").replaceChildren(
     el("p", { textContent: "The editor could not open. Reload the page to try again." }),
