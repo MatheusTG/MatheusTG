@@ -8,7 +8,7 @@ export function el(tag, props = {}, ...children) {
   return node;
 }
 
-export const label = (name) => (name[0].toUpperCase() + name.slice(1)).replace("-", " ");
+export const label = (name) => (name[0].toUpperCase() + name.slice(1)).replaceAll("-", " ");
 export const plural = (count, name) => `${count} ${name}${count === 1 ? "" : "s"}`;
 export const date = (iso) =>
   new Date(iso).toLocaleString("en", { dateStyle: "medium", timeStyle: "short" });

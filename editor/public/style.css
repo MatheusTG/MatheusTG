@@ -159,22 +159,71 @@ dialog::backdrop { background: #0009; }
 dialog form { display: grid; gap: 14px; }
 dialog form label:not(.check) { display: grid; gap: 6px; font-weight: 600; }
 .dialog-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-#library { width: min(920px, calc(100vw - 32px)); }
-#pieces { columns: 2; column-gap: 14px; margin-top: 16px; }
-.choice {
-  display: grid;
-  gap: 8px;
-  width: 100%;
-  margin-bottom: 14px;
-  padding: 12px;
-  text-align: left;
-  font-weight: 600;
-  break-inside: avoid;
+#catalog {
+  width: min(1120px, calc(100vw - 32px));
+  max-width: none;
+  height: min(780px, calc(100dvh - 32px));
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
 }
-.choice .frame { min-height: 46px; max-height: 210px; padding: 8px; border-radius: 4px; overflow: hidden; }
-.choice .frame[data-theme=dark] { background: #0d1117; }
-.choice .frame[data-theme=light] { background: #fff; }
-.choice img { display: block; max-width: 100%; height: auto; }
+#catalog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+#catalog .dialog-head { padding: 14px 20px; border-bottom: 1px solid var(--line); }
+#catalog-count { margin-right: auto; }
+#back { display: none; }
+.shelves { display: grid; grid-template-columns: 270px minmax(0, 1fr); min-height: 0; }
+#pieces { overflow: auto; padding: 16px 12px; background: var(--back); border-right: 1px solid var(--line); }
+#pieces h3 { padding: 0 10px 4px; color: var(--mute); font-size: 13px; }
+#pieces section + section { margin-top: 18px; }
+.entry {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 10px;
+  width: 100%;
+  padding: 7px 10px;
+  text-align: left;
+  background: none;
+  border-color: transparent;
+}
+.entry .name { font-weight: 600; }
+.entry .total { color: var(--mute); font-size: 13px; }
+.entry .state { grid-column: 1 / -1; color: var(--mute); font-size: 13px; }
+.entry.added .state { color: var(--link); }
+.entry.added .state::before { content: "✓ "; }
+.entry[aria-current=true] { background: var(--surface); border-color: var(--line); box-shadow: inset 3px 0 var(--accent); }
+#designs { overflow: auto; padding: 20px; }
+.about button { white-space: nowrap; }
+.about { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
+.about > div { margin-right: auto; }
+.about h3 { font-size: 18px; }
+.designs { display: flex; flex-wrap: wrap; align-items: start; gap: 14px; }
+.design {
+  display: grid;
+  grid-template: 1fr auto / 1fr auto;
+  gap: 10px;
+  min-width: min(100%, 230px);
+  max-width: 100%;
+  padding: 10px;
+  text-align: left;
+}
+.design .frame {
+  grid-column: 1 / -1;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-width: 0;
+  padding: 10px;
+  border-radius: 4px;
+}
+.design .frame[data-theme=dark] { background: #0d1117; color: #e6edf3; }
+.design .frame[data-theme=light] { background: #fff; color: #1f2328; }
+.design img { display: block; max-width: 100%; height: auto; }
+.design .name { font-weight: 600; }
+.design .action { color: var(--link); font-size: 14px; }
+.design[aria-pressed=true] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.design[aria-pressed=true] .action { padding: 0 8px; border-radius: 10px; background: var(--accent); color: #fff; }
+.current { display: flex; justify-content: space-between; align-items: center; text-align: left; }
+.current span { color: var(--link); font-size: 14px; }
 
 #toast {
   position: fixed;
@@ -205,5 +254,17 @@ dialog form label:not(.check) { display: grid; gap: 6px; font-weight: 600; }
   #publish { flex: 1; }
   #status { font-size: 13px; }
   #panel { scroll-margin-top: 125px; }
-  #pieces { columns: 1; }
+}
+@media (max-width: 700px) {
+  #catalog { width: 100vw; height: 100dvh; margin: 0; border: 0; border-radius: 0; }
+  #catalog .dialog-head { padding: 10px 14px; }
+  #catalog-count { display: none; }
+  #catalog-title { margin-right: auto; }
+  .shelves { grid-template-columns: minmax(0, 1fr); }
+  #pieces { border: 0; }
+  #designs { padding: 14px; }
+  [data-view=designs] #back { display: block; }
+  [data-view=designs] :is(#pieces, #catalog-title) { display: none; }
+  [data-view=designs] #back { margin-right: auto; }
+  [data-view=pieces] #designs { display: none; }
 }
