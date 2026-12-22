@@ -2,7 +2,7 @@ import re
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 
-from drawings import banner, signature
+from drawings import banner, divider, signature, title
 from drawings.svg import EMPTY
 from rules import EditRefused
 
@@ -36,6 +36,9 @@ PIECES = {
             "tagline": Text("High-performance data processing · CS @ UTFPR", 52),
         },
     ),
+    "divider": Piece(divider.draw, {"label": Text("reading rows", 14)}),
+    "toolkit-title": Piece(title.draw, {"text": Text("Toolkit", 26)}),
+    "stats-title": Piece(title.draw, {"text": Text("My GitHub, as a dataset", 26)}),
     "signature": Piece(signature.draw, {}, signed=True),
 }
 
