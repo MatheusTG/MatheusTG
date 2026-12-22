@@ -39,6 +39,7 @@ class Picture:
     def __init__(self, width, height, theme, title):
         self.width = width
         self.height = height
+        self.theme = theme
         self.colors = COLORS[theme]
         self.title = title
         self.definitions = []
@@ -56,6 +57,12 @@ class Picture:
         self.add(
             f'<rect x="{x:g}" y="{y:g}" width="{width:g}" height="{height:g}" rx="{radius:g}" '
             f'fill="{self.colors[color]}" opacity="{opacity:g}" {extra}/>'
+        )
+
+    def box(self, x, y, width, height, radius, color="card"):
+        self.add(
+            f'<rect x="{x:g}" y="{y:g}" width="{width:g}" height="{height:g}" rx="{radius:g}" '
+            f'fill="{self.colors.get(color, color)}" stroke="{self.colors["line"]}"/>'
         )
 
     def dot(self, x, y, radius, color, opacity=1):
@@ -105,9 +112,9 @@ class Picture:
         )
         return f'class="{name}"'
 
-    def paragraph(self, x, y, size, content, letters, color="ink", weight=500):
+    def paragraph(self, x, y, size, content, letters, color="ink", weight=500, max_lines=None):
         """Breaks lines to fit that many letters, and returns where the next line would go."""
-        for line in wrap(content, letters):
+        for line in wrap(content, letters, max_lines=max_lines, placeholder="…"):
             self.text(x, y, size, line, color, weight)
             y += size * 1.4
         return y

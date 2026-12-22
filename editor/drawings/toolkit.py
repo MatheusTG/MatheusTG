@@ -46,8 +46,7 @@ def draw(theme, phone, source, target):
 
 
 def draw_window(p):
-    border = f'stroke="{p.colors["line"]}"'
-    p.rect(0.5, 0.5, p.width - 1, p.height - 1, "card", 14, extra=border)
+    p.box(0.5, 0.5, p.width - 1, p.height - 1, 14)
     p.path(f"M0 34H{p.width}", "line", 1)
     for i, color in enumerate(["coral", "mute", "blue"]):
         p.dot(20 + i * 16, 17, 4.5, color, 0.5 if color == "mute" else 0.9)
@@ -64,8 +63,7 @@ def draw_step(p, x):
 
 
 def draw_stage(p, x, y, name, tools):
-    border = f'stroke="{p.colors["line"]}"'
-    p.rect(x, y, STAGE_WIDTH, STAGE_HEIGHT, "soft", 8, extra=border)
+    p.box(x, y, STAGE_WIDTH, STAGE_HEIGHT, 8, "soft")
     p.rect(x, y, STAGE_WIDTH, 38, "blue", 8, 0.15)
     p.text(x + 16, y + 25, 17.5, name, "blue", 700)
     for i, tool in enumerate(tools):
