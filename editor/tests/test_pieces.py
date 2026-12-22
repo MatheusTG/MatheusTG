@@ -20,10 +20,11 @@ def test_slot_without_a_piece_is_invisible(items):
 @pytest.mark.parametrize(
     "items",
     [
-        {"order": ["card"] * 12},
+        {"order": ["card"] * 16},
         {"order": []},
         {"card.color": "", "card.phrase": "Olá, 你好 <b>"},
         {"card.link": "https://example.com/a?b=c#d", "signature.link": "https://example.com"},
+        {"card.link": "mailto:first.last+tag@example.com"},
     ],
 )
 def test_accepts_known_items(items):
@@ -33,7 +34,7 @@ def test_accepts_known_items(items):
 @pytest.mark.parametrize(
     "items",
     [
-        {"order": ["card"] * 13},
+        {"order": ["card"] * 17},
         {"order": ["unknown"]},
         {"order": [["card"]]},
         {"order": "card"},
@@ -48,6 +49,7 @@ def test_accepts_known_items(items):
         {"card.link": "http://example.com"},
         {"card.link": "javascript:alert(1)"},
         {"card.link": "https://"},
+        {"card.link": "mailto:a@example.com?bcc=b@example.com"},
         {"card.link": "https://user@example.com"},
         {"card.link": "https://example.com/\r\nSet-Cookie: a"},
         {"card.link": "https://example.com/" + "a" * 300},

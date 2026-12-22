@@ -2,12 +2,23 @@ import re
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 
-from drawings import banner, divider, journey, now, signature, stats, title, toolkit
+from drawings import (
+    banner,
+    divider,
+    journey,
+    now,
+    signature,
+    stats,
+    title,
+    toolkit,
+)
 from drawings.svg import EMPTY
 from rules import EditRefused
 
-SLOTS = 12
+SLOTS = 16
+LINK_LIMIT = 300
 PROFILE_URL = "https://github.com/MatheusTG"
+LINK = r"(https://[a-zA-Z0-9.-]+([/?#][!-~]*)?|mailto:[a-zA-Z0-9.+_-]+@[a-zA-Z0-9.-]+)?"
 
 
 @dataclass(frozen=True)
@@ -24,6 +35,7 @@ class Text:
 class Piece:
     draw: Callable
     options: dict[str, Text]
+    link: str = PROFILE_URL
     signed: bool = False  # drawn with the name of the last editor
 
 
@@ -59,6 +71,7 @@ PIECES = {
 def catalog():
     return {
         name: {option: asdict(text) for option, text in piece.options.items()}
+        | {"link": {"default": piece.link, "limit": LINK_LIMIT}}
         for name, piece in PIECES.items()
     }
 
@@ -96,8 +109,8 @@ def is_link(value):
     # it goes into an HTTP header, so only visible ASCII
     return (
         isinstance(value, str)
-        and len(value) <= 300
-        and re.fullmatch(r"(https://[a-zA-Z0-9.-]+([/?#][!-~]*)?)?", value) is not None
+        and len(value) <= LINK_LIMIT
+        and re.fullmatch(LINK, value) is not None
     )
 
 
@@ -107,7 +120,10 @@ def piece_in(items, slot):
 
 
 def link(items, slot):
-    return items.get(f"{piece_in(items, slot)}.link") or PROFILE_URL
+    name = piece_in(items, slot)
+    if name is None:
+        return PROFILE_URL
+    return items.get(f"{name}.link") or PIECES[name].link
 
 
 def render(items, slot, theme, phone=False, author=""):

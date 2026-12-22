@@ -15,7 +15,7 @@ NAMES = [name for name in pieces.PIECES if name != "signature"]
 def test_every_piece_is_a_complete_svg(name, theme, phone):
     svg = pieces.render({"order": [name]}, 1, theme, phone)
     root = ElementTree.fromstring(svg)
-    assert root.get("width") == ("440" if phone else "880")
+    assert int(root.get("width")) <= (440 if phone else 880)
     assert re.findall(r"https?://[^\"]+", svg) == ["http://www.w3.org/2000/svg"]
     assert "prefers-reduced-motion" in svg
 

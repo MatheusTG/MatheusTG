@@ -49,7 +49,8 @@ const images = new Map();
 
 function image(piece) {
   const items = { order: [piece] };
-  for (const option of Object.keys(readme.pieces[piece])) {
+  const { link, ...options } = readme.pieces[piece];
+  for (const option of Object.keys(options)) {
     items[`${piece}.${option}`] = draft.get(`${piece}.${option}`);
   }
   const body = { items, theme, phone, author: readme.author };
@@ -256,14 +257,10 @@ function tabs() {
 function piecePanel() {
   const piece = draft.get("order")[selected];
   if (!piece) return introduction();
-  const texts = Object.entries(readme.pieces[piece]).map(([option, { limit }]) =>
-    field(`${piece}.${option}`, label(option), limit),
+  const fields = Object.entries(readme.pieces[piece]).map(([option, { limit }]) =>
+    field(`${piece}.${option}`, option === "link" ? "Link when clicked" : label(option), limit),
   );
-  return [
-    el("h2", { textContent: label(piece) }),
-    ...texts,
-    field(`${piece}.link`, "Link when clicked", 300, "https://"),
-  ];
+  return [el("h2", { textContent: label(piece) }), ...fields];
 }
 
 function introduction() {
@@ -287,12 +284,13 @@ function introduction() {
   ];
 }
 
-function field(item, name, limit, placeholder = "") {
+function field(item, name, limit) {
   const access = accessTo(item);
   const count = el("span", { className: "count" });
-  const input = el("input", {
-    id: item, value: draft.get(item), maxLength: limit, placeholder, disabled: access === "blocked",
+  const input = el(limit > 60 ? "textarea" : "input", {
+    id: item, value: draft.get(item), maxLength: limit, disabled: access === "blocked",
     oninput: () => {
+      input.value = input.value.replaceAll("\n", " ");
       draft.set(item, input.value);
       update();
       clearTimeout(field.timer);
@@ -300,7 +298,7 @@ function field(item, name, limit, placeholder = "") {
       renderBar();
     },
   });
-  const update = () => (count.textContent = limit < 300 ? `${input.value.length}/${limit}` : "");
+  const update = () => (count.textContent = `${input.value.length}/${limit}`);
   update();
   const note = { blocked: "Only the owner can change this", review: "Waits for approval" }[access];
   return el("div", { className: "field" },

@@ -60,7 +60,7 @@ def test_visitor_edit_shows_on_the_next_request(slot_url, db):
 
 
 @pytest.mark.parametrize(
-    "query", ["", "?n=0&theme=dark", "?n=13&theme=dark", "?n=x&theme=dark", "?n=1&theme=blue"]
+    "query", ["", "?n=0&theme=dark", "?n=17&theme=dark", "?n=x&theme=dark", "?n=1&theme=blue"]
 )
 def test_unknown_address_is_not_found(slot_url, query):
     with pytest.raises(HTTPError, match="404"):

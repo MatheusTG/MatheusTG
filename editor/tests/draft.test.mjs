@@ -9,8 +9,7 @@ test("reads the default until there is a value", () => {
   const draft = new Draft({}, PIECES);
   assert.deepEqual(draft.get("order"), []);
   assert.equal(draft.get("card.color"), "blue");
-  assert.equal(draft.get("card.link"), "");
-});
+  });
 
 test("lists only what is different from the saved version", () => {
   const draft = new Draft({ order: ["card"] }, PIECES);

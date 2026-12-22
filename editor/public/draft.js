@@ -12,7 +12,7 @@ export class Draft {
   #default(item) {
     if (item === "order") return [];
     const [piece, option] = item.split(".");
-    return option === "link" ? "" : this.pieces[piece][option].default;
+    return this.pieces[piece][option].default;
   }
 
   get(item) {

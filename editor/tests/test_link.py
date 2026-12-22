@@ -38,4 +38,4 @@ def test_a_cleared_link_goes_to_the_profile(follow, db):
 
 
 def test_unknown_slot_is_not_found(follow):
-    assert follow(13) == (404, None)
+    assert follow(17) == (404, None)
