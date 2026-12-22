@@ -1,0 +1,89 @@
+from datetime import UTC, datetime, timedelta
+
+import psycopg
+import pytest
+
+import storage
+from rules import Access, EditRefused
+
+
+def at(minutes):
+    return datetime(2026, 1, 1, tzinfo=UTC) + timedelta(minutes=minutes)
+
+
+@pytest.fixture
+def open_db(db):
+    storage.save_items(db, {"card.color": "blue", "card.phrase": "Hello"})
+    storage.set_access(db, "card.color", Access.FREE)
+    storage.set_access(db, "card.phrase", Access.REVIEW)
+    storage.set_visitors(db, True)
+    return db
+
+
+def test_free_edit_is_live_until_its_time_is_up(open_db):
+    storage.submit(open_db, {"card.color": "green"}, at(0), "Ana", show_author=True)
+    shown = storage.on_air(open_db, at(59))
+    assert shown.items == {"card.color": "green", "card.phrase": "Hello"}
+    assert (shown.author, shown.until) == ("Ana", at(60))
+    assert storage.on_air(open_db, at(60)).items["card.color"] == "blue"
+
+
+def test_reviewed_edit_counts_time_from_the_approval(open_db):
+    edit = storage.submit(open_db, {"card.phrase": "Hi"}, at(0))
+    assert storage.on_air(open_db, at(1)).items["card.phrase"] == "Hello"
+    storage.approve(open_db, edit, at(300))
+    assert storage.on_air(open_db, at(359)).items["card.phrase"] == "Hi"
+    assert storage.on_air(open_db, at(360)).items["card.phrase"] == "Hello"
+
+
+def test_approving_twice_does_not_restart_the_clock(open_db):
+    edit = storage.submit(open_db, {"card.phrase": "Hi"}, at(0))
+    storage.approve(open_db, edit, at(10))
+    storage.approve(open_db, edit, at(50))
+    assert storage.on_air(open_db, at(50)).until == at(70)
+
+
+def test_late_approval_goes_on_top_of_newer_edits(open_db):
+    storage.set_access(open_db, "card.color", Access.REVIEW)
+    first = storage.submit(open_db, {"card.color": "coral"}, at(0))
+    storage.set_access(open_db, "card.color", Access.FREE)
+    storage.submit(open_db, {"card.color": "green"}, at(5))
+    storage.approve(open_db, first, at(10))
+    assert storage.on_air(open_db, at(11)).items["card.color"] == "coral"
+
+
+def test_removed_edit_leaves_the_air_and_can_not_be_approved(open_db):
+    live = storage.submit(open_db, {"card.color": "green"}, at(0))
+    rejected = storage.submit(open_db, {"card.phrase": "Hi"}, at(0))
+    storage.remove(open_db, live)
+    storage.remove(open_db, rejected)
+    storage.approve(open_db, rejected, at(1))
+    assert storage.on_air(open_db, at(1)).items == {"card.color": "blue", "card.phrase": "Hello"}
+
+
+def test_new_duration_only_applies_to_new_edits(open_db):
+    storage.submit(open_db, {"card.color": "green"}, at(0))
+    storage.set_duration(open_db, timedelta(hours=2))
+    assert storage.on_air(open_db, at(70)).items["card.color"] == "blue"
+    storage.submit(open_db, {"card.color": "coral"}, at(80))
+    assert storage.on_air(open_db, at(180)).items["card.color"] == "coral"
+
+
+def test_refused_edit_is_not_saved(open_db):
+    with pytest.raises(EditRefused):
+        storage.submit(open_db, {"links": "x"}, at(0))
+    assert storage.history(open_db) == []
+
+
+def test_history_shows_messages_newest_first(open_db):
+    storage.submit(open_db, {"card.color": "green"}, at(0), message="Nice profile!")
+    storage.submit(open_db, {"card.phrase": "Hi"}, at(1))
+    newest, oldest = storage.history(open_db)
+    assert (newest["status"], newest["message"]) == ("pending", "")
+    assert (oldest["status"], oldest["message"]) == ("live", "Nice profile!")
+
+
+@pytest.mark.parametrize("text", [{"author": "a" * 25}, {"message": "a" * 501}])
+def test_long_text_is_refused(open_db, text):
+    with pytest.raises(psycopg.errors.StringDataRightTruncation):
+        storage.submit(open_db, {"card.color": "green"}, at(0), **text)
