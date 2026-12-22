@@ -1,4 +1,5 @@
-import { $, el, label, period } from "./dom.js";
+import { designList, pieceList } from "./catalog.js";
+import { $, el, label, period, plural } from "./dom.js";
 import { makeSortable } from "./drag.js";
 import { Draft } from "./draft.js";
 import { accessField, accessSelect, editsPanel, visitorsPanel } from "./owner.js";
@@ -8,6 +9,7 @@ let readme; // what the server says: what is on air, the pieces and the permissi
 let owner = null; // history and settings, only for the owner
 let draft;
 let selected = null; // position of a piece in the README
+let shelf = null; // the piece open in the catalog
 let tab = "piece";
 let theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 let phone = matchMedia("(max-width: 560px)").matches;
@@ -48,12 +50,13 @@ async function ownerDo(change, done) {
 
 const images = new Map();
 
-function image(piece, phone) {
+function image(piece, design, phone) {
   const items = { order: [piece] };
-  const { link, ...options } = readme.pieces[piece];
+  const { link, ...options } = readme.pieces[piece].options;
   for (const option of Object.keys(options)) {
     items[`${piece}.${option}`] = draft.get(`${piece}.${option}`);
   }
+  items[`${piece}.design`] = design;
   const body = { items, theme, phone, author: readme.author };
   const key = JSON.stringify(body);
   if (!images.has(key)) {
@@ -67,7 +70,8 @@ function image(piece, phone) {
 }
 
 async function show(img) {
-  const drawing = image(img.dataset.piece, img.dataset.place === "library" || phone);
+  const { piece, design } = img.dataset;
+  const drawing = image(piece, design || draft.design(piece), phone);
   img.drawing = drawing;
   try {
     const url = await drawing;
@@ -82,12 +86,14 @@ function refreshImages() {
   document.querySelectorAll("img[data-piece]").forEach(show);
 }
 
-function picture(piece, place, drawn = []) {
+function picture(piece, drawn, design = "") {
   // a new image has no height until it loads, and the page would jump
-  const known = drawn.findIndex((img) => img.dataset.piece === piece);
+  const known = drawn.findIndex(
+    ({ dataset }) => dataset.piece === piece && dataset.design === design,
+  );
   const img =
     known === -1
-      ? el("img", { alt: label(piece), draggable: false, dataset: { piece, place } })
+      ? el("img", { alt: label(piece), draggable: false, dataset: { piece, design } })
       : drawn.splice(known, 1)[0];
   show(img);
   return img;
@@ -145,11 +151,10 @@ function renderCanvas() {
   }
   order.forEach((piece, position) => page.append(pieceAt(piece, position, order, drawn)));
   if (canArrange()) {
-    const full = order.length >= readme.slots;
     page.append(
       el("button", {
-        type: "button", className: "add", disabled: full, onclick: openLibrary,
-        textContent: full ? `All ${readme.slots} places are taken` : "Add a piece",
+        type: "button", className: "add", onclick: () => openCatalog(),
+        textContent: order.length === 0 ? "Add a piece" : "Add or change pieces",
       }),
     );
   }
@@ -174,7 +179,7 @@ function pieceAt(piece, position, order, drawn) {
       textContent: "Signature: shows the name of the last editor, and is invisible until then",
     }));
   } else {
-    pick.append(picture(piece, "readme", drawn));
+    pick.append(picture(piece, drawn));
   }
   const node = el("div", {
     className: `piece${isSelected ? " selected" : ""}`, draggable: canArrange(),
@@ -214,25 +219,84 @@ function move(from, to) {
   document.querySelector(".piece.selected .pick").scrollIntoView({ block: "nearest" });
 }
 
-function openLibrary() {
-  const choices = Object.keys(readme.pieces).map((piece) =>
-    el("button", {
-      type: "button", className: "choice",
-      onclick: () => {
-        $("library").close();
-        const place = selected === null ? draft.get("order").length : selected + 1;
-        tab = "piece";
-        arrange(draft.get("order").toSpliced(place, 0, piece), place);
-        document.querySelector(".piece.selected").scrollIntoView({ block: "center" });
-      },
-    },
-      el("span", { className: "frame", dataset: { theme } },
-        piece === "signature" ? "Last edited by…" : picture(piece, "library")),
-      label(piece),
-    ),
+// catalog
+
+function openCatalog(piece) {
+  const order = draft.get("order");
+  const narrow = matchMedia("(max-width: 700px)").matches; // one side at a time
+  const missing = Object.keys(readme.pieces).find((name) => !order.includes(name));
+  shelf = piece ?? (narrow ? null : (missing ?? order[0]));
+  renderCatalog();
+  $("catalog").showModal();
+  $("designs").scrollTop = 0;
+  document.querySelector(".entry[aria-current=true]")?.scrollIntoView({ block: "center" });
+}
+
+function renderCatalog() {
+  const { pieces, slots } = readme;
+  const order = draft.get("order");
+  const names = Object.keys(pieces);
+  const added = names.filter((name) => order.includes(name)).length;
+  const full = order.length >= slots;
+  $("catalog-count").textContent =
+    `${added} of ${names.length} pieces in the README · ${order.length} of ${slots} places taken`;
+  $("catalog").dataset.view = shelf ? "designs" : "pieces";
+
+  const { scrollTop } = $("pieces");
+  $("pieces").replaceChildren(...pieceList(pieces, draft, shelf, openShelf));
+  $("pieces").scrollTop = scrollTop;
+  if (!shelf) return $("designs").replaceChildren();
+
+  const drawn = [...$("designs").querySelectorAll("img")];
+  const can = {
+    add: canArrange() && !full,
+    remove: canArrange(),
+    change: accessTo(`${shelf}.design`) !== "blocked",
+    full,
+  };
+  const framed = (piece, design) =>
+    el("span", { className: "frame", dataset: { theme } },
+      piece === "signature" ? "Last edited by…" : picture(piece, drawn, design));
+  $("designs").replaceChildren(
+    ...designList(pieces, draft, shelf, can, framed, { choose, add: addPiece, remove: removePiece }),
   );
-  $("pieces").replaceChildren(...choices);
-  $("library").showModal();
+}
+
+function openShelf(piece) {
+  shelf = piece;
+  renderCatalog();
+  $("designs").scrollTop = 0;
+  const narrow = $("pieces").offsetParent === null;
+  (narrow ? $("back") : document.querySelector(`[data-entry="${piece}"]`)).focus();
+}
+
+function choose(piece, design) {
+  const isNew = !draft.get("order").includes(piece);
+  if (isNew) addPiece(piece, { [`${piece}.design`]: design });
+  else changeFromCatalog({ [`${piece}.design`]: design }, draft.get("order").indexOf(piece));
+  document.querySelector(`[data-choice="${design}"]`).focus();
+}
+
+function addPiece(piece, values = {}) {
+  const order = draft.get("order");
+  const place = selected === null ? order.length : selected + 1;
+  changeFromCatalog({ ...values, order: order.toSpliced(place, 0, piece) }, place);
+  $("add-again")?.focus();
+}
+
+function removePiece(piece) {
+  // the last one, so that a piece used twice loses the copy that was added later
+  const order = draft.get("order");
+  changeFromCatalog({ order: order.toSpliced(order.lastIndexOf(piece), 1) }, null);
+  document.querySelector(`[data-entry="${piece}"]`).focus();
+}
+
+function changeFromCatalog(values, position) {
+  draft.change(values);
+  selected = position;
+  tab = "piece";
+  render();
+  renderCatalog();
 }
 
 // options
@@ -268,10 +332,29 @@ function tabs() {
 function piecePanel() {
   const piece = draft.get("order")[selected];
   if (!piece) return introduction();
-  const fields = Object.entries(readme.pieces[piece]).map(([option, { limit }]) =>
+  const { options, designs } = readme.pieces[piece];
+  const hidden = ["design", ...designs[draft.design(piece)].hides];
+  const shown = Object.entries(options).filter(([option]) => !hidden.includes(option));
+  const fields = shown.map(([option, { limit }]) =>
     field(`${piece}.${option}`, option === "link" ? "Link when clicked" : label(option), limit),
   );
-  return [el("h2", { textContent: label(piece) }), ...fields];
+  return [el("h2", { textContent: label(piece) }), designField(piece), ...fields];
+}
+
+function designField(piece) {
+  const item = `${piece}.design`;
+  const total = Object.keys(readme.pieces[piece].designs).length;
+  return el("div", { className: "field" },
+    el("div", { className: "top" },
+      el("strong", { textContent: "Design" }),
+      el("span", { className: "count", textContent: plural(total, "option") }),
+    ),
+    el("button", {
+      type: "button", className: "current", onclick: () => openCatalog(piece),
+      ariaLabel: `Design: ${label(draft.design(piece))}. Open the catalog`,
+    }, label(draft.design(piece)), el("span", { textContent: "See all" })),
+    owner ? accessSelect(readme, item, "Who can change the design", ownerDo) : null,
+  );
 }
 
 function introduction() {
@@ -385,12 +468,26 @@ document.querySelector(".bar").addEventListener("click", ({ target }) => {
   renderCanvas();
 });
 makeSortable($("canvas"), move);
+$("canvas").addEventListener("click", ({ target }) => {
+  if (selected === null || target.closest(".piece, .add")) return;
+  selected = null;
+  render();
+});
 $("undo").addEventListener("click", () => {
   draft.undo();
   if (selected >= draft.get("order").length) selected = null;
   render();
 });
 $("publish").addEventListener("click", publish);
+$("back").addEventListener("click", () => {
+  const piece = shelf;
+  shelf = null;
+  renderCatalog();
+  document.querySelector(`[data-entry="${piece}"]`).focus();
+});
+$("catalog").addEventListener("close", () => {
+  document.querySelector(".piece.selected")?.scrollIntoView({ block: "center" });
+});
 document.querySelectorAll("[data-close]").forEach((button) => {
   button.addEventListener("click", () => button.closest("dialog").close());
 });

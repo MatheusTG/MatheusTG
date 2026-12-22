@@ -46,8 +46,8 @@ def test_editor_opens_with_what_is_on_air(urls):
     assert readme["minutes"] == 60
     assert readme["access"]["card.phrase"] == "review"
     assert readme["access"]["order"] == "blocked"
-    assert readme["pieces"]["card"]["color"] == {"default": "blue", "limit": 10}
-    assert readme["pieces"]["card"]["link"]["default"] == "https://github.com/MatheusTG"
+    assert readme["pieces"]["card"]["options"]["color"] == {"default": "blue", "limit": 10}
+    assert readme["pieces"]["card"]["options"]["link"]["default"] == "https://github.com/MatheusTG"
 
 
 def test_public_answer_hides_names_and_messages(urls):

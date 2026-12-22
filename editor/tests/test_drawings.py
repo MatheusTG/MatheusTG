@@ -6,24 +6,30 @@ import pytest
 import pieces
 from drawings.svg import COLORS
 
-NAMES = [name for name in pieces.PIECES if name != "signature"]
+DESIGNS = [
+    (name, design)
+    for name, piece in pieces.PIECES.items() if name != "signature"
+    for design in piece.designs
+]
 
 
 @pytest.mark.parametrize("phone", [False, True])
 @pytest.mark.parametrize("theme", COLORS)
-@pytest.mark.parametrize("name", NAMES)
-def test_every_piece_is_a_complete_svg(name, theme, phone):
-    svg = pieces.render({"order": [name]}, 1, theme, phone)
+@pytest.mark.parametrize(("name", "design"), DESIGNS)
+def test_every_design_is_a_complete_svg(name, design, theme, phone):
+    svg = pieces.render({"order": [name], f"{name}.design": design}, 1, theme, phone)
     root = ElementTree.fromstring(svg)
     assert int(root.get("width")) <= (440 if phone else 880)
     assert re.findall(r"https?://[^\"]+", svg) == ["http://www.w3.org/2000/svg"]
     assert "prefers-reduced-motion" in svg
 
 
-@pytest.mark.parametrize("name", NAMES)
-def test_every_option_reaches_the_drawing(name):
-    for option, text in pieces.PIECES[name].options.items():
-        items = {"order": [name], f"{name}.{option}": "<&>"}
+@pytest.mark.parametrize(("name", "design"), DESIGNS)
+def test_every_option_reaches_the_drawing(name, design):
+    piece = pieces.PIECES[name]
+    for option in piece.options.keys() - piece.designs[design].hides:
+        text = piece.options[option]
+        items = {"order": [name], f"{name}.design": design, f"{name}.{option}": "<&>"}
         assert text.default != "<&>"
         assert "&lt;&amp;&gt;" in pieces.render(items, 1, "dark")
         assert "&lt;&amp;&gt;" in pieces.render(items, 1, "dark", phone=True)

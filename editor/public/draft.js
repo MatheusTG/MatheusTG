@@ -12,7 +12,7 @@ export class Draft {
   #default(item) {
     if (item === "order") return [];
     const [piece, option] = item.split(".");
-    return this.pieces[piece][option].default;
+    return this.pieces[piece].options[option].default;
   }
 
   get(item) {
@@ -24,6 +24,19 @@ export class Draft {
     if (item === "order" || item !== this.#lastItem) this.#past.push(this.items);
     this.#lastItem = item;
     this.items = { ...this.items, [item]: value };
+  }
+
+  /** Changes several items in one step. */
+  change(values) {
+    this.#past.push(this.items);
+    this.#lastItem = null;
+    this.items = { ...this.items, ...values };
+  }
+
+  /** The design in use, or the default if that one no longer exists. */
+  design(piece) {
+    const design = this.get(`${piece}.design`);
+    return design in this.pieces[piece].designs ? design : this.#default(`${piece}.design`);
   }
 
   get canUndo() {

@@ -28,12 +28,17 @@
   <aside id="panel" aria-label="Options"></aside>
 </main>
 
-<dialog id="library" aria-labelledby="library-title">
+<dialog id="catalog" aria-labelledby="catalog-title">
   <div class="dialog-head">
-    <h2 id="library-title">Add a piece</h2>
-    <button type="button" data-close>Close</button>
+    <h2 id="catalog-title">Catalog</h2>
+    <p id="catalog-count" class="note" role="status"></p>
+    <button type="button" id="back">All pieces</button>
+    <button type="button" class="primary" data-close>Done</button>
   </div>
-  <div id="pieces"></div>
+  <div class="shelves">
+    <nav id="pieces" aria-label="Pieces"></nav>
+    <div id="designs"></div>
+  </div>
 </dialog>
 
 <dialog id="sign" aria-labelledby="sign-title">
