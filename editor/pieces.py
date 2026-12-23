@@ -1,6 +1,6 @@
 import re
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 
 from drawings import (
     about,
@@ -21,6 +21,7 @@ from rules import EditRefused
 
 SLOTS = 16
 LINK_LIMIT = 300
+REPO = r"(?!\.{1,2}$)[a-zA-Z0-9._-]{1,100}"
 PROFILE_URL = "https://github.com/MatheusTG"
 EDITOR_URL = "https://matheustg-readme.vercel.app"
 LINK = r"(https://[a-zA-Z0-9.-]+([/?#][!-~]*)?|mailto:[a-zA-Z0-9.+_-]+@[a-zA-Z0-9.-]+)?"
@@ -37,6 +38,80 @@ class Text:
 
 
 @dataclass(frozen=True)
+class One:
+    """One of the choices, which are names and how the editor shows them."""
+
+    default: str
+    choices: dict[str, str]
+
+    def accepts(self, value):
+        return isinstance(value, str) and value in self.choices
+
+
+@dataclass(frozen=True)
+class Some:
+    """Some of the choices, in the order of the list."""
+
+    default: list[str]
+    choices: dict[str, str]
+    at_least: int = 0
+    at_most: int | None = None
+    orders: dict[str, list[str]] = field(default_factory=dict)  # ready for the editor to show
+
+    def accepts(self, value):
+        return (
+            isinstance(value, list)
+            and all(isinstance(name, str) and name in self.choices for name in value)
+            and self.at_least <= len(value) == len(set(value))
+            and (self.at_most is None or len(value) <= self.at_most)
+        )
+
+
+@dataclass(frozen=True)
+class Each:
+    """One of the choices for each name. A name that is not in the value keeps its default."""
+
+    default: dict[str, str]
+    choices: dict[str, str]
+
+    def accepts(self, value):
+        return isinstance(value, dict) and all(
+            name in self.default and isinstance(choice, str) and choice in self.choices
+            for name, choice in value.items()
+        )
+
+
+@dataclass(frozen=True)
+class Texts:
+    """A text for each name."""
+
+    default: dict[str, str]
+    limit: int
+
+    def accepts(self, value):
+        text = Text("", self.limit)
+        return isinstance(value, dict) and all(
+            name in self.default and text.accepts(content) for name, content in value.items()
+        )
+
+
+@dataclass(frozen=True)
+class NewRepos:
+    """Names of repositories that the daily update will look for."""
+
+    default: list[str]
+    at_most: int
+
+    def accepts(self, value):
+        return (
+            isinstance(value, list)
+            and len(value) <= self.at_most
+            and all(isinstance(name, str) and re.fullmatch(REPO, name) for name in value)
+            and len(value) == len(set(value))
+        )
+
+
+@dataclass(frozen=True)
 class Design:
     draw: Callable
     hides: tuple[str, ...] = ()  # texts of the piece that have no place in this design
@@ -46,8 +121,9 @@ class Design:
 class Piece:
     group: str  # where it is in the catalog
     designs: dict[str, Design]  # the first one is the default; all of them share the texts
-    options: dict[str, Text]
+    options: dict[str, Text | Texts | One | Some | Each | NewRepos]
     link: str = PROFILE_URL
+    private: tuple[str, ...] = ()  # options that aren't drawn and can't be open to visitors
     signed: bool = False  # drawn with the name of the last editor and the time left
 
 
@@ -56,6 +132,8 @@ BUTTONS = {
     "filled": Design(button.filled),
     "underlined": Design(button.underlined),
 }
+LISTED = {repo["name"]: repo for repo in repos.REPOS}
+FIRST = [name for name in repos.FIRST if name in LISTED]
 TITLES = {
     "underlined": Design(title.underlined),
     "centered": Design(title.centered),
@@ -133,7 +211,35 @@ PIECES = {
         {"source": Text("idea", 12), "target": Text("product", 12)},
     ),
     "stats": Piece("Content", {"article": Design(stats.draw)}, {}),
-    "repos": Piece("Content", {"table": Design(repos.draw)}, {}),
+    "repos": Piece(
+        "Content",
+        {"table": Design(repos.draw), "cards": Design(repos.cards)},
+        {
+            "title": Text("Repositories", 30),
+            "shown": Some(
+                FIRST,
+                # the same order every day, whatever the last commits are
+                {name: name for name in [*FIRST, *sorted(LISTED.keys() - FIRST)]},
+                at_least=1,
+                orders={
+                    sort: [repo["name"] for repo in repos.in_order(sort)]
+                    for sort in repos.SORTS if sort != "manual"
+                },
+            ),
+            "sort": One("last_commit", {sort: name for sort, (name, _) in repos.SORTS.items()}),
+            "columns": Some(
+                list(repos.COLUMNS), {name: column.name for name, column in repos.COLUMNS.items()}
+            ),
+            "status": Each(
+                {name: repo["status"] for name, repo in LISTED.items()},
+                {status: status for status in repos.STATUSES},
+            ),
+            "descriptions": Texts(dict.fromkeys(LISTED, ""), 80),
+            "featured": Some([], {name: name for name in LISTED}, at_most=3),
+            "added": NewRepos([], 10),
+        },
+        private=("added",),
+    ),
     "journey": Piece("Content", {"timeline": Design(journey.draw)}, {}),
     "divider": Piece(
         "Details",
@@ -168,7 +274,11 @@ def catalog():
 
 
 def item_names():
-    options = [f"{name}.{option}" for name in PIECES for option in PIECES[name].options]
+    """What visitors may be allowed to change."""
+    options = [
+        f"{name}.{option}" for name, piece in PIECES.items()
+        for option in piece.options if option not in piece.private
+    ]
     shared = [f"{name}.{option}" for name in PIECES for option in ("design", "link")]
     return ["order", *options, *shared]
 
@@ -235,7 +345,7 @@ def render(items, slot, theme, phone=False, author="", left=None):
     options = {
         option: items.get(f"{name}.{option}", text.default)
         for option, text in piece.options.items()
-        if option not in look.hides
+        if option not in look.hides and option not in piece.private
     }
     if piece.signed:
         options |= {"author": author, "left": left}

@@ -53,3 +53,44 @@ test("goes back to the default when the design no longer exists", () => {
   const draft = new Draft({ "card.design": "deleted" }, PIECES);
   assert.equal(draft.design("card"), "full");
 });
+
+const TABLE = {
+  table: {
+    options: {
+      shown: { default: ["a", "b"], choices: { a: "a", b: "b", c: "c" } },
+      sort: { default: "newest", choices: { newest: "Newest", manual: "By hand" } },
+      status: { default: { a: "Live", b: "Live" }, choices: { Live: "Live", Source: "Source" } },
+    },
+  },
+};
+
+test("leaves out saved choices that no longer exist", () => {
+  const saved = {
+    "table.shown": ["deleted", "c"], "table.sort": "deleted",
+    "table.status": { deleted: "Live", b: "Source" },
+  };
+  const draft = new Draft(saved, TABLE);
+  assert.deepEqual(draft.get("table.shown"), ["c"]);
+  assert.equal(draft.get("table.sort"), "newest");
+  assert.deepEqual(draft.get("table.status"), { a: "Live", b: "Source" });
+  assert.deepEqual(draft.changes, {});
+});
+
+test("the order of the names in an object is not a change, and in a list it is", () => {
+  const draft = new Draft({ "table.status": { b: "Live", a: "Source" } }, TABLE);
+  draft.change({ "table.status": { a: "Source", b: "Live" } });
+  assert.deepEqual(draft.changes, {});
+  draft.change({ "table.shown": ["b", "a"] });
+  assert.deepEqual(draft.changes, { "table.shown": ["b", "a"] });
+});
+
+test("each text of an object is a step to undo", () => {
+  const draft = new Draft({}, { table: { options: { texts: { default: { a: "", b: "" }, limit: 9 } } } });
+  draft.set("table.texts", { a: "o", b: "" }, "a");
+  draft.set("table.texts", { a: "one", b: "" }, "a");
+  draft.set("table.texts", { a: "one", b: "two" }, "b");
+  draft.undo();
+  assert.deepEqual(draft.get("table.texts"), { a: "one", b: "" });
+  draft.undo();
+  assert.deepEqual(draft.changes, {});
+});

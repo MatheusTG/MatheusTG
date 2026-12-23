@@ -4,6 +4,7 @@ import { makeSortable } from "./drag.js";
 import { Draft } from "./draft.js";
 import { accessField, accessSelect, editsPanel, visitorsPanel } from "./owner.js";
 import { filterButtons, globalLevels, pieceLevels, summary } from "./permissions.js";
+import { reposFields } from "./repos.js";
 import { load, request } from "./server.js";
 import { tour, welcome } from "./welcome.js";
 
@@ -110,6 +111,12 @@ function refreshImages() {
   document.querySelectorAll("img[data-piece]").forEach(show);
 }
 
+/** While someone types. */
+function redrawSoon() {
+  clearTimeout(redrawSoon.timer);
+  redrawSoon.timer = setTimeout(refreshImages, 200);
+}
+
 function picture(piece, drawn, design = "") {
   // a new image has no height until it loads, and the page would jump
   const known = drawn.findIndex(
@@ -150,7 +157,7 @@ function enter() {
 
 // permissions
 
-const accessTo = (item) => (owner ? "free" : readme.visitors ? readme.access[item] : "blocked");
+const accessTo = (item) => (owner ? "free" : readme.visitors ? (readme.access[item] ?? "blocked") : "blocked");
 const canArrange = () => accessTo("order") !== "blocked";
 
 // top bar
@@ -449,11 +456,42 @@ function piecePanel() {
   if (!piece) return introduction();
   const { options, designs } = readme.pieces[piece];
   const hidden = ["design", ...designs[draft.design(piece)].hides];
-  const shown = Object.entries(options).filter(([option]) => !hidden.includes(option));
+  const shown = Object.entries(options).filter(
+    ([option, { default: text, limit }]) => limit && typeof text === "string" && !hidden.includes(option),
+  );
   const fields = shown.map(([option, { limit }]) =>
     field(`${piece}.${option}`, option === "link" ? "Link when clicked" : label(option), limit),
   );
-  return [el("h2", { textContent: label(piece) }), designField(piece), ...fields];
+  return [el("h2", { textContent: label(piece) }), designField(piece), ...fields, ...(piece === "repos" ? repositories() : [])];
+}
+
+/** The owner's repositories on GitHub. The list is null when the names must be typed. */
+const owned = { list: undefined, ready: null };
+
+function loadOwned() {
+  owned.ready ??= load("/api/owned")
+    .then(({ repos }) => repos, () => null)
+    .then((repos) => (owned.list = repos));
+}
+
+function repositories() {
+  if (owner) loadOwned();
+  const { options } = readme.pieces.repos;
+  function change(values, focus) {
+    draft.change(values);
+    renderBar();
+    refreshImages();
+    const { scrollTop } = $("panel");
+    renderPanel();
+    $("panel").scrollTop = scrollTop;
+    document.getElementById(focus)?.focus({ preventScroll: true });
+  }
+  function type(item, value, field) {
+    draft.set(item, value, field);
+    redrawSoon();
+    renderBar();
+  }
+  return reposFields(options, draft, (item) => accessTo(item) !== "blocked", change, type, owned);
 }
 
 function designField(piece) {
@@ -502,8 +540,7 @@ function field(item, name, limit) {
       input.value = input.value.replaceAll("\n", " ");
       draft.set(item, input.value);
       update();
-      clearTimeout(field.timer);
-      field.timer = setTimeout(refreshImages, 200);
+      redrawSoon();
       renderBar();
     },
   });

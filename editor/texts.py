@@ -22,6 +22,8 @@ def check(changes, author, message, blocked_words):
         raise EditRefused("invalid name")
     if len(message) > 500:
         raise EditRefused("the message is too long")
-    public = [author, *(value for value in changes.values() if isinstance(value, str))]
-    if any(has_blocked_word(text, blocked_words) for text in public):
+    public = [author]
+    for value in changes.values():
+        public += value.values() if isinstance(value, dict) else [value]
+    if any(has_blocked_word(text, blocked_words) for text in public if isinstance(text, str)):
         raise EditRefused("this text has a word that is not allowed")

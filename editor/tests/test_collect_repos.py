@@ -37,6 +37,8 @@ def test_updates_the_numbers_and_keeps_the_rest(repos_file, monkeypatch):
     }
 
     def answer(url, token=None, body=None):
+        if url.endswith("/api/readme"):
+            return json.dumps({"items": {}})
         if url.endswith("/user"):
             return json.dumps({"owned_private_repos": 4})
         name, rest = url.split("MatheusTG/")[1].split("/", 1)
@@ -66,6 +68,46 @@ def test_a_repository_it_can_not_read_changes_nothing(repos_file, monkeypatch):
     with pytest.raises(SystemExit):
         collect_repos.main()
     assert repos_file.read_text() == before
+
+
+def test_brings_the_ones_added_in_the_editor(repos_file, monkeypatch, capsys):
+    known = {"open": False, "closed": True, "New-One": True}
+
+    def answer(url, token=None, body=None):
+        if url.endswith("/api/readme"):
+            return json.dumps({"items": {"repos.added": ["OPEN", "new-one", "New-One", "typo"]}})
+        if url.endswith("/user"):
+            return json.dumps({"owned_private_repos": 4})
+        name = url.split("MatheusTG/")[1].split("/")[0]
+        found = {other.lower(): other for other in known}.get(name.lower())
+        if found is None:
+            raise SystemExit("404")
+        if "/commits" in url:
+            return json.dumps([commit("2026-03-01T12:00:00Z"), commit("2026-02-01T12:00:00Z")])
+        if "/pulls" in url:
+            return "[]"
+        return json.dumps(
+            {"name": found, "private": known[found], "archived": False, "language": None}
+        )
+
+    monkeypatch.setattr(collect_repos, "fetch", answer)
+    collect_repos.main()
+    data = json.loads(repos_file.read_text())
+    assert sorted(repo["name"] for repo in data["repos"]) == ["New-One", "closed", "open"]
+    new = next(repo for repo in data["repos"] if repo["name"] == "New-One")
+    assert (new["started"], new["last_commit"], new["commits"]) == ("2026-02-01", "2026-03-01", 2)
+    assert (new["status"], new["lines"], new["tests"]) == ("Active", None, None)
+    assert data["private_not_listed"] == 2
+    assert "::warning::typo was not added" in capsys.readouterr().out
+
+
+def test_the_update_goes_on_without_the_editor(monkeypatch, capsys):
+    def refuse(url, token=None, body=None):
+        raise OSError("no network")
+
+    monkeypatch.setattr(collect_repos, "fetch", refuse)
+    assert collect_repos.read_added() == []
+    assert "::warning::" in capsys.readouterr().out
 
 
 def test_the_file_keeps_its_format(monkeypatch, tmp_path):

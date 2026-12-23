@@ -3,8 +3,11 @@ import { el, label } from "./dom.js";
 const LEVELS = { blocked: "Only me", review: "I approve", free: "Right away" };
 const FILTERS = { all: "All", open: "Open to visitors", used: "In the README" };
 
+const CHOICES = ["shown", "sort", "columns", "status", "featured"];
+
 const kindOf = (item) => {
   const option = item.split(".")[1];
+  if (CHOICES.includes(option)) return "choices";
   return { undefined: "order", design: "designs", link: "links" }[option] ?? "texts";
 };
 
@@ -16,7 +19,7 @@ export function levelOf(access, items) {
 
 /** Every item under what it is, for the controls that change many at once. */
 export function byKind(access) {
-  const kinds = { texts: [], designs: [], links: [], order: [] };
+  const kinds = { texts: [], choices: [], designs: [], links: [], order: [] };
   for (const item of Object.keys(access)) kinds[kindOf(item)].push(item);
   return kinds;
 }
@@ -27,7 +30,7 @@ export function byPiece({ access, pieces }, order, filter) {
     .filter((piece) => filter !== "used" || order.includes(piece))
     .map((piece) => {
       const all = Object.keys(access).filter((item) => item.startsWith(`${piece}.`));
-      const items = ["texts", "designs", "links"]
+      const items = ["texts", "choices", "designs", "links"]
         .flatMap((kind) => all.filter((item) => kindOf(item) === kind))
         .filter((item) => filter !== "open" || access[item] !== "blocked");
       return { piece, all, items };
@@ -83,6 +86,7 @@ export function globalLevels(readme, set, setVisitors) {
     }),
     rule("Everything", "All the permissions at once.", Object.keys(access)),
     rule("Texts", "What the pieces say.", kinds.texts),
+    rule("Choices", "What the list of repositories shows.", kinds.choices),
     rule("Designs", "How they look. No free text, so little can go wrong.", kinds.designs),
     rule("Links", "Where they lead. A visitor could point them to any site.", kinds.links),
     rule("Pieces", "Add, move and remove, even the button that brings visitors here.", kinds.order),

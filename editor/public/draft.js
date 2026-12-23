@@ -1,3 +1,7 @@
+/** The same text for the same value: the database changes the order of the names in an object. */
+const written = (value) =>
+  JSON.stringify(value?.constructor === Object ? Object.entries(value).sort() : value);
+
 /** What is being edited, compared with what is saved. */
 export class Draft {
   #past = [];
@@ -16,13 +20,25 @@ export class Draft {
   }
 
   get(item) {
-    return this.items[item] ?? this.#default(item);
+    const value = this.items[item] ?? this.#default(item);
+    const [piece, option] = item.split(".");
+    const { choices } = this.pieces[piece]?.options[option] ?? {};
+    // what was saved may name something that no longer exists
+    if (value?.constructor === Object) {
+      const names = this.#default(item);
+      const known = Object.entries(value).filter(([name]) => name in names);
+      return { ...names, ...Object.fromEntries(known) };
+    }
+    if (!choices) return value;
+    if (Array.isArray(value)) return value.filter((name) => name in choices);
+    return value in choices ? value : this.#default(item);
   }
 
-  set(item, value) {
+  /** "field" tells apart the fields that write in the same item. */
+  set(item, value, field = item) {
     // typing in the same field is one step to undo
-    if (item === "order" || item !== this.#lastItem) this.#past.push(this.items);
-    this.#lastItem = item;
+    if (item === "order" || field !== this.#lastItem) this.#past.push(this.items);
+    this.#lastItem = field;
     this.items = { ...this.items, [item]: value };
   }
 
@@ -51,7 +67,7 @@ export class Draft {
   get changes() {
     const changed = Object.keys(this.items).filter((item) => {
       const before = this.saved[item] ?? this.#default(item);
-      return JSON.stringify(this.items[item]) !== JSON.stringify(before);
+      return written(this.items[item]) !== written(before);
     });
     return Object.fromEntries(changed.map((item) => [item, this.items[item]]));
   }
