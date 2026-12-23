@@ -4,6 +4,7 @@ import { makeSortable } from "./drag.js";
 import { Draft } from "./draft.js";
 import { accessField, accessSelect, editsPanel, visitorsPanel } from "./owner.js";
 import { load, request } from "./server.js";
+import { tour, welcome } from "./welcome.js";
 
 let readme; // what the server says: what is on air, the pieces and the permissions
 let owner = null; // history and settings, only for the owner
@@ -113,6 +114,27 @@ function picture(piece, drawn, design = "") {
       : drawn.splice(known, 1)[0];
   show(img);
   return img;
+}
+
+// welcome
+
+/** Visitors see it once in each tab, before the editor. */
+function greet() {
+  if (owner || sessionStorage.getItem("welcomed")) return enter();
+  $("welcome").replaceChildren(...welcome(readme, (piece) => picture(piece, []), () => {
+    sessionStorage.setItem("welcomed", "yes");
+    stopTour();
+    $("welcome").replaceChildren();
+    enter();
+    document.querySelector(".pick")?.focus({ preventScroll: true });
+  }));
+  document.querySelector(".sheet").dataset.theme = theme;
+  document.body.dataset.screen = "welcome";
+  const stopTour = tour(document.querySelector(".sample"));
+}
+
+function enter() {
+  document.body.dataset.screen = "editor";
 }
 
 // permissions
@@ -517,7 +539,11 @@ if (location.search === "?login=refused") {
   toast("Only Matheus can sign in as the owner");
   history.replaceState(null, "", "/");
 }
-restart().then(drawAhead, () => {
+restart().then(() => {
+  greet();
+  drawAhead();
+}, () => {
+  enter();
   $("canvas").replaceChildren(
     el("p", { textContent: "The editor could not open. Reload the page to try again." }),
   );

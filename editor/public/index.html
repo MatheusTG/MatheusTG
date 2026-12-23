@@ -7,7 +7,10 @@
 <link rel="stylesheet" href="style.css">
 <script type="module" src="app.js"></script>
 </head>
-<body>
+<body data-screen="opening">
+<p class="opening" role="status">Opening the editor…</p>
+<section id="welcome" aria-label="Welcome"></section>
+
 <header class="bar">
   <h1>README editor</h1>
   <p id="status" role="status"></p>
@@ -24,7 +27,7 @@
 </header>
 
 <main>
-  <section id="canvas" aria-label="README"><p class="opening">Opening the editor…</p></section>
+  <section id="canvas" aria-label="README"></section>
   <aside id="panel" aria-label="Options"></aside>
 </main>
 
