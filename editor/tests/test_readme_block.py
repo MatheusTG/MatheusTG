@@ -16,3 +16,7 @@ def test_every_address_of_the_block_exists(serve, db):
     images = [unescape(url) for url in re.findall(r'(?:src|srcset)="([^"]+)"', text)]
     assert len(images) == SLOTS * 4
     assert {ask(url)[0] for url in images[:4] + images[-4:]} == {200}
+
+
+def test_markdown_does_not_read_a_line_as_a_quote():
+    assert not any(line.lstrip().startswith(">") for line in block("https://editor.test").split("\n"))
