@@ -609,6 +609,19 @@ $("catalog").addEventListener("close", () => {
 document.querySelectorAll("[data-close]").forEach((button) => {
   button.addEventListener("click", () => button.closest("dialog").close());
 });
+// a click outside closes these two; the form to publish stays, as it may have a text half written
+document.querySelectorAll("dialog.wide").forEach((dialog) => {
+  const isOutside = ({ clientX: x, clientY: y }) => {
+    const { left, right, top, bottom } = dialog.getBoundingClientRect();
+    return x < left || x > right || y < top || y > bottom;
+  };
+  let pressed = false; // the press counts too, or dragging from the inside out would close it
+  dialog.addEventListener("pointerdown", (event) => (pressed = isOutside(event)));
+  dialog.addEventListener("click", (event) => {
+    if (pressed && isOutside(event)) dialog.close();
+    pressed = false; // the keyboard also clicks, with no position
+  });
+});
 addEventListener("beforeunload", (event) => {
   if (draft && Object.keys(draft.changes).length > 0) event.preventDefault();
 });

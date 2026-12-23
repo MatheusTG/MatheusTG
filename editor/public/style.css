@@ -149,7 +149,7 @@ img[aria-busy=true]:not([src]):is([data-group=Titles], [data-group=Details]) { h
 .tools button:last-child { border-radius: 0 6px 6px 0; }
 .empty { padding: 72px 16px; text-align: center; }
 .empty p { margin: 6px 0 18px; opacity: .75; }
-.add { display: block; margin: 0 auto; }
+.add { display: block; margin: 0 auto; color: var(--ink); } /* not the color of the README around it */
 .readme > .add { clear: both; width: 100%; max-width: 240px; }
 
 .tabs { display: flex; gap: 20px; margin-bottom: 20px; border-bottom: 1px solid var(--line); }
