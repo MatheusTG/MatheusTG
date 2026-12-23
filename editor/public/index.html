@@ -31,7 +31,7 @@
   <aside id="panel" aria-label="Options"></aside>
 </main>
 
-<dialog id="catalog" aria-labelledby="catalog-title">
+<dialog id="catalog" class="wide" aria-labelledby="catalog-title">
   <div class="dialog-head">
     <h2 id="catalog-title">Catalog</h2>
     <p id="catalog-count" class="note" role="status"></p>
@@ -41,6 +41,21 @@
   <div class="shelves">
     <nav id="pieces" aria-label="Pieces"></nav>
     <div id="designs"></div>
+  </div>
+</dialog>
+
+<dialog id="permissions" class="wide" aria-labelledby="permissions-title">
+  <div class="dialog-head">
+    <h2 id="permissions-title">Permissions</h2>
+    <p id="permissions-count" class="note" role="status"></p>
+    <button type="button" class="primary" data-close>Done</button>
+  </div>
+  <div class="rules">
+    <div id="global"></div>
+    <div id="each">
+      <div id="filters" class="segmented" role="group" aria-label="Pieces to show"></div>
+      <div id="cards"></div>
+    </div>
   </div>
 </dialog>
 

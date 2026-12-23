@@ -1,4 +1,5 @@
 import { date, el, label } from "./dom.js";
+import { summary } from "./permissions.js";
 
 // "save" sends a change to the server and shows the message that comes with it
 
@@ -34,7 +35,7 @@ function numberField(name, value, max, onNumber) {
     el("label", { htmlFor: name, textContent: name }), input);
 }
 
-export function visitorsPanel(readme, owner, save) {
+export function visitorsPanel(readme, owner, save, openPermissions) {
   const words = el("textarea", {
     id: "words", rows: 5, value: owner.blocked_words.join("\n"),
     onchange: () => save({ blocked_words: words.value.split("\n") }, "Words saved"),
@@ -48,11 +49,15 @@ export function visitorsPanel(readme, owner, save) {
       }),
       "Visitors can edit",
     ),
+    el("div", { className: "field" },
+      el("strong", { textContent: "What they can change" }),
+      el("p", { className: "note", textContent: summary(readme) }),
+      el("button", { type: "button", textContent: "See all permissions", onclick: openPermissions }),
+    ),
     numberField("Minutes each edit stays", readme.minutes, 525600, (minutes) =>
       save({ minutes }, "Saved. It counts for the next edits")),
     numberField("Edits per hour from one visitor", owner.hourly_limit, 1000, (hourly_limit) =>
       save({ hourly_limit }, "Limit saved")),
-    accessField(readme, "order", "Who can add, move and remove pieces", save),
     el("div", { className: "field" },
       el("label", { htmlFor: "words", textContent: "Blocked words, one per line" }), words),
   ];
