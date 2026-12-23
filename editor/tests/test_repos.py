@@ -126,7 +126,7 @@ def test_status_chosen_by_the_owner():
 
 def test_table_has_only_the_chosen_columns():
     svg = draw(columns=["commits", "tests"])
-    assert ">Commits<" in svg and ">Tests<" in svg
+    assert ">Commits<" in svg and ">Test files<" in svg
     assert ">Status<" not in svg and ">Active<" not in svg and ">Python<" not in svg
 
 

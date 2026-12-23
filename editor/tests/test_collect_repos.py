@@ -1,4 +1,5 @@
 import json
+import subprocess
 
 import pytest
 
@@ -22,6 +23,7 @@ def repos_file(monkeypatch, tmp_path):
     monkeypatch.setattr(collect_repos, "REPOS_FILE", file)
     monkeypatch.setenv("STATS_TOKEN", "stats")
     monkeypatch.setenv("REPOS_TOKEN", "repos")
+    monkeypatch.setattr(collect_repos, "count", lambda address, token: {"lines": 70, "tests": 8})
     return file
 
 
@@ -53,7 +55,7 @@ def test_updates_the_numbers_and_keeps_the_rest(repos_file, monkeypatch):
     first, second = data["repos"]
     assert (first["name"], first["commits"], first["last_commit"]) == ("closed", 121, "2026-03-01")
     assert (second["name"], second["commits"], second["pull_requests"]) == ("open", 1, 3)
-    assert (first["lines"], first["tests"], first["status"]) == (10, 2, "Live")
+    assert (first["lines"], first["tests"], first["status"]) == (70, 8, "Live")
     assert data["private_not_listed"] == 3
     assert data["date"] != "2026-01-01"
 
@@ -96,9 +98,19 @@ def test_brings_the_ones_added_in_the_editor(repos_file, monkeypatch, capsys):
     assert sorted(repo["name"] for repo in data["repos"]) == ["New-One", "closed", "open"]
     new = next(repo for repo in data["repos"] if repo["name"] == "New-One")
     assert (new["started"], new["last_commit"], new["commits"]) == ("2026-02-01", "2026-03-01", 2)
-    assert (new["status"], new["lines"], new["tests"]) == ("Active", None, None)
+    assert (new["status"], new["lines"], new["tests"]) == ("Active", 70, 8)
     assert data["private_not_listed"] == 2
     assert "::warning::typo was not added" in capsys.readouterr().out
+
+
+def test_the_last_count_stays_when_the_code_can_not_be_read(monkeypatch, capsys):
+    def refuse(address, token):
+        assert (address, token) == ("https://github.com/MatheusTG/open.git", "repos")
+        raise subprocess.CalledProcessError(128, "git", stderr="not\nfound")
+
+    monkeypatch.setattr(collect_repos, "count", refuse)
+    assert collect_repos.count_or_keep({"name": "open"}, "repos") == {}
+    assert "The code of open was not counted: not found" in capsys.readouterr().out
 
 
 def test_the_update_goes_on_without_the_editor(monkeypatch, capsys):
