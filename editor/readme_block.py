@@ -4,14 +4,15 @@ import sys
 
 from pieces import SLOTS
 
-# the breaks are inside the tags because a space inside a link shows up underlined
+# the breaks are inside the tags because a space inside a link shows up underlined,
+# and no line starts with ">" because Markdown would read it as a quote
 SLOT = """\
-<a href="{address}/api/link?n={slot}"><picture
-><source media="(max-width: 600px) and (prefers-color-scheme: dark)"
-  srcset="{image}&amp;theme=dark&amp;phone=1"
-><source media="(max-width: 600px)" srcset="{image}&amp;theme=light&amp;phone=1"
-><source media="(prefers-color-scheme: dark)" srcset="{image}&amp;theme=dark"
-><img src="{image}&amp;theme=light" alt="Piece {slot} of this README"></picture></a>"""
+<a href="{address}/api/link?n={slot}"><picture><source
+  media="(max-width: 600px) and (prefers-color-scheme: dark)"
+  srcset="{image}&amp;theme=dark&amp;phone=1"><source
+  media="(max-width: 600px)" srcset="{image}&amp;theme=light&amp;phone=1"><source
+  media="(prefers-color-scheme: dark)" srcset="{image}&amp;theme=dark"><img
+  src="{image}&amp;theme=light" alt="Piece {slot} of this README"></picture></a>"""
 
 
 def block(address):
