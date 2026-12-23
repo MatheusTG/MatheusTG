@@ -40,10 +40,10 @@ def test_edit_is_saved_even_if_the_email_fails(submit, monkeypatch):
         raise OSError("no network")
 
     monkeypatch.setattr(notices, "send", fail)
-    assert submit({"card.phrase": "Hi"}) == (201, {"status": "pending"})
+    assert submit({"card.phrase": "Hi"})[1]["status"] == "pending"
 
 
 def test_no_email_without_a_key(submit, monkeypatch):
     monkeypatch.delenv("RESEND_API_KEY")
     monkeypatch.setattr(notices, "send", lambda text: pytest.fail("sent"))
-    assert submit({"card.phrase": "Hi"}) == (201, {"status": "pending"})
+    assert submit({"card.phrase": "Hi"})[1]["status"] == "pending"

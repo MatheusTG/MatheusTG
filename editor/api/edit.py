@@ -18,6 +18,6 @@ class handler(Handler):
                     )
                 if edit["status"] == "pending":
                     notices.tell_owner(changes, author, message)
-                self.reply_json(201, {"status": edit["status"]})
+                self.reply_json(201, {"id": edit["id"], "status": edit["status"]})
             case _:
                 raise ValueError("unknown edit")

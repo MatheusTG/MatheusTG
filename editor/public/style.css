@@ -61,6 +61,9 @@ a { color: var(--link); }
   border-bottom: 1px solid var(--line);
 }
 #status { flex: 1 1 200px; color: var(--mute); font-size: 14px; }
+#on-air { padding: 4px 12px; border: 1px solid var(--line); border-radius: 16px; font-size: 14px; }
+#on-air::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: #1a7f37; }
+#on-air strong { font-variant-numeric: tabular-nums; }
 .segmented { display: flex; }
 .segmented button { border-radius: 0; margin-left: -1px; }
 .segmented button:first-child { border-radius: 6px 0 0 6px; margin: 0; }
@@ -85,7 +88,8 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; min-height: 0
 
 .piece { position: relative; display: inline-block; max-width: 100%; margin: 0 4px 6px 0; vertical-align: top; }
 /* as on GitHub, where the first place goes to the right */
-.piece:first-child { float: right; margin: 0 0 6px 20px; }
+.piece:first-child { float: right; margin: 0 0 6px; }
+.piece:first-child:has([data-group=Links]) { margin-left: 20px; }
 .piece > .pick {
   display: block;
   min-height: 24px;

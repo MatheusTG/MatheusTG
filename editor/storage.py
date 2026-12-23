@@ -125,7 +125,7 @@ def history(db):
 def on_air(db, now):
     edits = db.cursor(row_factory=class_row(Edit)).execute(
         """
-        select changes, live_at, duration, author, show_author
+        select id, changes, live_at, duration, author, show_author
         from edits where status = 'live' order by live_at, id
         """
     )

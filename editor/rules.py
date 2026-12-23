@@ -32,6 +32,7 @@ class Edit:
     duration: timedelta
     author: str = ""
     show_author: bool = False
+    id: int | None = None
 
 
 @dataclass(frozen=True)
@@ -39,6 +40,10 @@ class OnAir:
     items: dict
     author: str = ""
     until: datetime | None = None
+    edit: int | None = None  # the last one
+
+    def seconds_left(self, now):
+        return self.until and (self.until - now).total_seconds()
 
     def expired(self, now):
         return self.until is not None and now >= self.until
@@ -72,5 +77,6 @@ def on_air(profile, edits, settings, now):
             items=base | allowed,
             author=edit.author if edit.show_author else "",
             until=edit.live_at + edit.duration,
+            edit=edit.id,
         )
     return OnAir(profile) if shown.expired(now) else shown

@@ -48,7 +48,7 @@ class Piece:
     designs: dict[str, Design]  # the first one is the default; all of them share the texts
     options: dict[str, Text]
     link: str = PROFILE_URL
-    signed: bool = False  # drawn with the name of the last editor
+    signed: bool = False  # drawn with the name of the last editor and the time left
 
 
 BUTTONS = {
@@ -226,7 +226,7 @@ def design(items, name):
     return designs.get(items.get(f"{name}.design")) or next(iter(designs.values()))
 
 
-def render(items, slot, theme, phone=False, author=""):
+def render(items, slot, theme, phone=False, author="", left=None):
     name = piece_in(items, slot)
     if name is None:
         return EMPTY
@@ -238,5 +238,5 @@ def render(items, slot, theme, phone=False, author=""):
         if option not in look.hides
     }
     if piece.signed:
-        options["author"] = author
+        options |= {"author": author, "left": left}
     return look.draw(theme, phone, **options)

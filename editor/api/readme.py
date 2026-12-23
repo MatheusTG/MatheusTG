@@ -12,6 +12,7 @@ class handler(Handler):
         self.reply_json(200, {
             "items": shown.items,
             "author": shown.author,
+            "edit": shown.edit,
             "until": shown.until and shown.until.isoformat(),
             "visitors": settings.visitors,
             "minutes": settings.duration.total_seconds() / 60,

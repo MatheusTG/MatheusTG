@@ -58,8 +58,10 @@ def test_public_answer_hides_names_and_messages(urls):
 
 
 def test_visitor_is_told_if_the_edit_waits(urls):
-    assert ask(urls["edit"], "POST", edit({"card.color": "green"})) == (201, {"status": "live"})
-    assert ask(urls["edit"], "POST", edit({"card.phrase": "Hi"})) == (201, {"status": "pending"})
+    status, live = ask(urls["edit"], "POST", edit({"card.color": "green"}))
+    assert (status, live["status"]) == (201, "live")
+    assert ask(urls["readme"])[1]["edit"] == live["id"]
+    assert ask(urls["edit"], "POST", edit({"card.phrase": "Hi"}))[1]["status"] == "pending"
 
 
 def test_refusal_says_why(urls):
