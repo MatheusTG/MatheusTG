@@ -158,8 +158,8 @@ PIECES = {
         {"panel": Design(about.draw)},
         {
             "intro": Text(
-                "I’m a Computer Science student at UTFPR, heading into data science from two "
-                "sides: research on data quality and 16 months building web and mobile products.",
+                "I build tools that find errors in data. I’m a Computer Science student at UTFPR, "
+                "with research on data quality and experience in web and mobile products.",
                 160,
             ),
             "more": Text(
