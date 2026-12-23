@@ -10,6 +10,7 @@ def apply(db, change):
     match change:
         case {"items": dict(items)}:
             storage.save_items(db, items)
+            storage.take_down(db, items, now())
         case {"access": dict(access)} if access.keys() <= set(pieces.item_names()):
             for item, level in access.items():
                 storage.set_access(db, item, Access(level))

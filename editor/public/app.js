@@ -498,9 +498,10 @@ async function publish() {
     return;
   }
   try {
+    const visitor = readme.until;
     await request("/api/owner", { items: draft.changes });
     await restart();
-    toast("Published");
+    toast(visitor && !readme.until ? "Published, in place of the visitor's edit" : "Published");
   } catch (error) {
     toast(`Not published: ${error.message}`);
   }
