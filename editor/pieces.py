@@ -6,6 +6,7 @@ from drawings import (
     about,
     banner,
     button,
+    charts,
     divider,
     edit,
     journey,
@@ -210,10 +211,26 @@ PIECES = {
     ),
     "toolkit": Piece(
         "Content",
-        {"query": Design(toolkit.draw)},
+        {
+            "query": Design(toolkit.draw),
+            "highlights": Design(toolkit.highlights, hides=("source", "target")),
+            "blocks": Design(toolkit.blocks, hides=("source", "target")),
+            "filter": Design(toolkit.filtered, hides=("source", "target")),
+        },
         {"source": Text("idea", 12), "target": Text("product", 12)},
     ),
-    "stats": Piece("Content", {"article": Design(stats.draw)}, {}),
+    "stats": Piece(
+        "Content",
+        {
+            "article": Design(stats.draw),
+            "notebook": Design(charts.notebook),
+            "console": Design(charts.console),
+            "spiral": Design(charts.spiral),
+            "panel": Design(charts.panel),
+            "describe": Design(charts.describe),
+        },
+        {},
+    ),
     "repos": Piece(
         "Content",
         {"table": Design(repos.draw), "cards": Design(repos.cards)},

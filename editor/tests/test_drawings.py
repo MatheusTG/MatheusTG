@@ -4,7 +4,7 @@ from xml.etree import ElementTree
 import pytest
 
 import pieces
-from drawings import now
+from drawings import now, toolkit
 from drawings.svg import COLORS, EMPTY
 
 DESIGNS = [
@@ -69,3 +69,14 @@ def test_curve_starts_wrong_and_learns_to_separate_the_groups():
     first, *_, last = now.train()
     assert mistakes(first) > 0
     assert mistakes(last) == 0
+
+
+def test_every_design_of_the_toolkit_has_the_same_tools():
+    def names(groups):
+        return sorted(tool for tools in groups.values() for tool in tools)
+
+    tools = names(toolkit.AREAS)
+    assert tools == names({**toolkit.STAGES, "web": toolkit.WEB, "base": toolkit.BASE})
+    assert tools == names({**toolkit.OTHERS, "main": ["C++", "Python", "SQL", "TypeScript"]})
+    assert tools == names({**toolkit.BLOCKS, "main": toolkit.MAIN_BLOCK})
+    assert toolkit.OUTLINES.keys() | toolkit.LOGOS.keys() >= set(tools)
