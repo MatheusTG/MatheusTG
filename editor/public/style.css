@@ -98,6 +98,24 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; min-height: 0
 .piece > .pick:hover { outline: 1px solid #8b949e; }
 .piece.selected > .pick { outline: 2px solid #4493f8; }
 .piece img { display: block; max-width: 100%; height: auto; }
+
+/* while an image is drawn: a new one gets a block of about its size, an old one fades */
+img[aria-busy=true] { opacity: .45; transition: opacity .2s .2s; }
+img[aria-busy=true]:not([src]) {
+  content: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>"); /* no broken image icon */
+  width: 880px;
+  height: 320px;
+  border-radius: 6px;
+  background: #8b949e;
+  opacity: .2;
+  animation: waiting 1s ease-in-out infinite alternate;
+}
+img[aria-busy=true]:not([src])[data-group=Links] { width: 100px; height: 40px; }
+img[aria-busy=true]:not([src]):is([data-group=Titles], [data-group=Details]) { height: 56px; }
+@keyframes waiting { to { opacity: .08; } }
+@media (prefers-reduced-motion: reduce) { img[aria-busy=true] { animation: none !important; } }
+.opening { padding: 72px 16px; text-align: center; color: var(--mute); }
+
 [draggable=true] { cursor: grab; }
 .drop-before::after, .drop-after::after {
   content: "";
@@ -209,6 +227,7 @@ dialog form label:not(.check) { display: grid; gap: 6px; font-weight: 600; }
 .design .frame {
   grid-column: 1 / -1;
   display: grid;
+  grid-template-columns: minmax(0, auto);
   align-content: center;
   justify-items: center;
   min-width: 0;
