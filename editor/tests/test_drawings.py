@@ -29,6 +29,8 @@ def test_every_option_reaches_the_drawing(name, design):
     piece = pieces.PIECES[name]
     for option in piece.options.keys() - piece.designs[design].hides:
         text = piece.options[option]
+        if not isinstance(text, pieces.Text):
+            continue  # the table of repositories has its own tests
         items = {"order": [name], f"{name}.design": design, f"{name}.{option}": "<&>"}
         assert text.default != "<&>"
         assert "&lt;&amp;&gt;" in pieces.render(items, 1, "dark")

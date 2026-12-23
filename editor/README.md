@@ -12,7 +12,9 @@ is on air and restarts the clock; when the time is up, the owner's version comes
 - `pieces.py`: the pieces, the designs of each one, the values it accepts and what each slot draws
 - `drawings/`: one file for each piece, and `svg.py` with what they share, like colors and fonts
 - `repos.json`: the repositories of the table. `collect_repos.py` updates the commits and the pull
-  requests every day; the list, the status, the lines and the tests are edited by hand
+  requests every day, and brings the repositories that the owner added in the editor; the lines and
+  the tests are counted by hand. In the editor the owner also chooses which ones show, their order,
+  status and descriptions, and a new one only shows up in the profile after being chosen there
 - `stats.json`: the GitHub numbers, which `collect.py` updates every day in a GitHub Action
 - `api/slot.py`: the image of a slot, from 1 to 16, as in `/api/slot?n=1&theme=dark`;
   `&phone=1` asks for the narrow version
@@ -20,6 +22,7 @@ is on air and restarts the clock; when the time is up, the owner's version comes
 - `api/readme.py`: what the editor needs to open: what is on air, the pieces and the permissions
 - `api/edit.py`: receives the edit of a visitor
 - `api/owner.py`: history, private messages, approvals and settings, for the owner only
+- `api/owned.py`: the names of the owner's repositories, to choose one to add
 - `api/preview.py`: draws a draft before it is published
 - `api/login.py` and `api/logout.py`: the owner signs in with GitHub, and only that account gets in
 - `session.py`: the cookie that keeps the owner signed in for 30 days
@@ -37,6 +40,11 @@ Create the tables once with `psql "$DATABASE_URL" -f schema.sql`. The server rea
   the owner out everywhere
 - `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`: from an OAuth app created in GitHub's settings, with
   `<address of the editor>/api/login` as its callback URL
+
+To choose the repositories from a list, instead of typing their names, it also reads:
+
+- `LIST_TOKEN`: a fine-grained GitHub token for all the repositories, with `Metadata: Read-only` and
+  nothing else, so it sees the names and no code
 
 To receive the emails, it also reads:
 

@@ -1,6 +1,7 @@
 """Updates the numbers of repos.json: STATS_TOKEN=... REPOS_TOKEN=... python collect_repos.py
 
-Which repositories are listed, their status, lines and tests are still edited by hand.
+The ones that the owner adds in the editor get in the file too, and wait there to be chosen.
+The lines and the tests are still counted by hand.
 """
 
 import json
@@ -12,6 +13,7 @@ from collect import TIMEZONE, USER, fetch
 
 REPOS_FILE = Path(__file__).with_name("repos.json")
 API = "https://api.github.com"
+EDITOR = "https://matheustg-readme.vercel.app"
 PAGE = 100
 
 
@@ -45,8 +47,50 @@ def update(repo, token, today):
         "commits": len(days),
         "recent_commits": sum(day >= month_ago for day in days),
         "pull_requests": len(read_all(f"{repo['name']}/pulls?state=all", token)),
+        "started": repo["started"] or days[0].isoformat(),
         "last_commit": days[-1].isoformat(),
     }
+
+
+def warn(message):
+    print(f"::warning::{message}")  # GitHub shows it in the page of the Action
+
+
+def read_added():
+    """The names that the owner published in the editor."""
+    try:
+        return json.loads(fetch(f"{EDITOR}/api/readme"))["items"].get("repos.added", [])
+    except (SystemExit, OSError) as error:
+        warn(f"The editor did not say which repositories are new: {error}")
+        return []
+
+
+def describe(name, token):
+    found = json.loads(fetch(f"{API}/repos/{USER}/{name}", token))
+    status = "Archived" if found["archived"] else "Active" if found["private"] else "Source"
+    return {
+        "name": found["name"], "private": found["private"], "status": status,
+        "language": found["language"], "commits": 0, "recent_commits": 0, "lines": None,
+        "started": None, "pull_requests": 0, "tests": None, "last_commit": None,
+    }
+
+
+def add(names, listed, token, today):
+    """A new one that can't be read stays out, and doesn't stop the others."""
+    known = {repo["name"].lower() for repo in listed}
+    new = []
+    for name in names:
+        if name.lower() in known:
+            continue
+        try:
+            repo = update(describe(name, token), token, today)
+        except SystemExit as error:
+            warn(f"{name} was not added. If it is private, REPOS_TOKEN needs access to it. {error}")
+            continue
+        if repo["name"].lower() not in known:  # it may have been renamed
+            known.add(repo["name"].lower())
+            new.append(repo)
+    return new
 
 
 def write(data):
@@ -65,6 +109,7 @@ def main():
     today = datetime.now(TIMEZONE).date()
     listed = json.loads(REPOS_FILE.read_text())["repos"]
     repos = [update(repo, private if repo["private"] else public, today) for repo in listed]
+    repos += add(read_added(), repos, private, today)
     owned = json.loads(fetch(f"{API}/user", public))["owned_private_repos"]
     write({
         "date": today.isoformat(),

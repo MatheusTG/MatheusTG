@@ -18,6 +18,13 @@ test("every permission belongs to one kind", () => {
   assert.deepEqual(Object.values(kinds).flat().sort(), Object.keys(readme.access).sort());
 });
 
+test("what the table shows is apart from the texts", () => {
+  const items = ["shown", "sort", "columns", "status", "title"].map((option) => `repos.${option}`);
+  const kinds = byKind(Object.fromEntries(items.map((item) => [item, "blocked"])));
+  assert.deepEqual(kinds.choices, items.slice(0, 4));
+  assert.deepEqual(kinds.texts, ["repos.title"]);
+});
+
 test("items with different levels have no level in common", () => {
   assert.equal(levelOf(readme.access, ["banner.name", "banner.design"]), "free");
   assert.equal(levelOf(readme.access, ["banner.name", "title.text"]), null);

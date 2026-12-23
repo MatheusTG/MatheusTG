@@ -3,6 +3,14 @@ import { summary } from "./permissions.js";
 
 // "save" sends a change to the server and shows the message that comes with it
 
+/** A value of an edit in words. */
+function inWords(value) {
+  if (value?.constructor === Object) {
+    return Object.entries(value).filter(([, content]) => content).map((pair) => pair.join(": ")).join(", ") || "none";
+  }
+  return [value].flat().map(String).join(", ") || "none";
+}
+
 const LEVELS = {
   blocked: "Only me",
   review: "Visitors, after I approve",
@@ -83,7 +91,7 @@ function editEntry(edit, save) {
   const values = Object.entries(edit.changes).map(([item, value]) => {
     const [piece, option] = item.split(".");
     const name = option ? `${label(piece)}, ${option}` : "Pieces";
-    return el("p", { textContent: `${name}: ${[value].flat().map(String).join(", ") || "none"}` });
+    return el("p", { textContent: `${name}: ${inWords(value)}` });
   });
   const state = { pending: "Waiting", live: "Published", removed: "Removed" }[edit.status];
   return el("li", {},
