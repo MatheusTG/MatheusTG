@@ -71,16 +71,18 @@ export function visitorsPanel(readme, owner, save, openPermissions) {
   ];
 }
 
-export function editsPanel(edits, save) {
+/** "preview" shows an edit in the README, and "previewed" is the id of the one that is there. */
+export function editsPanel(edits, save, preview, previewed) {
   if (edits.length === 0) return [el("p", { textContent: "Nobody has edited yet." })];
-  return [el("ul", { className: "edits" }, ...edits.map((edit) => editEntry(edit, save)))];
+  return [el("ul", { className: "edits" }, ...edits.map((edit) => editEntry(edit, save, preview, edit.id === previewed)))];
 }
 
-function editEntry(edit, save) {
+/** What the owner can do with an edit. */
+export function editActions(edit, save) {
   const action = (textContent, change, done) =>
     el("button", { type: "button", textContent, onclick: () => save(change, done) });
   const remove = { remove: edit.id };
-  const buttons = {
+  return {
     pending: [
       action("Approve", { approve: edit.id }, "The edit is on air"),
       action("Reject", remove, "Edit rejected"),
@@ -88,6 +90,9 @@ function editEntry(edit, save) {
     live: [action("Remove", remove, "Edit removed")],
     removed: [],
   }[edit.status];
+}
+
+function editEntry(edit, save, preview, isPreviewed) {
   const values = Object.entries(edit.changes).map(([item, value]) => {
     const [piece, option] = item.split(".");
     const name = option ? `${label(piece)}, ${option}` : "Pieces";
@@ -99,6 +104,12 @@ function editEntry(edit, save) {
     el("p", { className: "note", textContent: `${state} · sent ${date(edit.sent_at)}` }),
     ...values,
     edit.message ? el("blockquote", { textContent: edit.message }) : null,
-    buttons.length ? el("div", { className: "row" }, ...buttons) : null,
+    el("div", { className: "row" },
+      el("button", {
+        type: "button", id: `preview-${edit.id}`, textContent: "Preview", ariaPressed: isPreviewed,
+        onclick: () => preview(isPreviewed ? null : edit),
+      }),
+      ...editActions(edit, save),
+    ),
   );
 }

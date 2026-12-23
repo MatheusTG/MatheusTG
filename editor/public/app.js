@@ -2,8 +2,9 @@ import { designList, pieceList } from "./catalog.js";
 import { $, clock, el, label, period, plural } from "./dom.js";
 import { makeSortable } from "./drag.js";
 import { Draft } from "./draft.js";
-import { accessField, accessSelect, editsPanel, visitorsPanel } from "./owner.js";
+import { accessField, accessSelect, editActions, editsPanel, visitorsPanel } from "./owner.js";
 import { filterButtons, globalLevels, pieceLevels, summary } from "./permissions.js";
+import { previewBar, withEdit } from "./preview.js";
 import { reposFields } from "./repos.js";
 import { load, request } from "./server.js";
 import { tour, welcome } from "./welcome.js";
@@ -11,6 +12,7 @@ import { tour, welcome } from "./welcome.js";
 let readme; // what the server says: what is on air, the pieces and the permissions
 let owner = null; // history and settings, only for the owner
 let draft;
+let preview = null; // the edit of a visitor that the owner is looking at, in place of the draft
 let selected = null; // position of a piece in the README
 let shelf = null; // the piece open in the catalog
 let tab = "piece";
@@ -33,6 +35,7 @@ async function open() {
 async function restart() {
   await open();
   draft = new Draft(owner ? owner.profile : readme.items, readme.pieces);
+  preview = null;
   if (selected >= draft.get("order").length) selected = null;
   render();
 }
@@ -42,6 +45,7 @@ async function ownerDo(change, done) {
   try {
     await request("/api/owner", change);
     await open();
+    preview = null;
     toast(done);
   } catch (error) {
     toast(`Not saved: ${error.message}`);
@@ -53,14 +57,17 @@ async function ownerDo(change, done) {
 
 const images = new Map();
 
+/** What the README on the screen is made of. */
+const onScreen = () => preview?.draft ?? draft;
+
 function bodyOf(piece, design) {
   const items = { order: [piece] };
   const { link, ...options } = readme.pieces[piece].options;
   for (const option of Object.keys(options)) {
-    items[`${piece}.${option}`] = draft.get(`${piece}.${option}`);
+    items[`${piece}.${option}`] = onScreen().get(`${piece}.${option}`);
   }
   items[`${piece}.design`] = design;
-  const body = { items, theme, phone, author: readme.author };
+  const body = { items, theme, phone, author: preview ? preview.author : readme.author };
   if (piece === "signature") body.until = readme.until;
   return body;
 }
@@ -80,7 +87,7 @@ function image(body) {
 
 async function show(img) {
   const { piece, design } = img.dataset;
-  const body = bodyOf(piece, design || draft.design(piece));
+  const body = bodyOf(piece, design || onScreen().design(piece));
   const key = JSON.stringify(body);
   if (img.key === key) return;
   img.key = key;
@@ -167,8 +174,8 @@ function renderBar() {
   const waits = changes.some((item) => accessTo(item) === "review");
   $("status").textContent = status();
   renderClock();
-  $("undo").disabled = !draft.canUndo;
-  $("publish").disabled = changes.length === 0;
+  $("undo").disabled = Boolean(preview) || !draft.canUndo;
+  $("publish").disabled = Boolean(preview) || changes.length === 0;
   $("publish").textContent = owner
     ? "Publish"
     : waits
@@ -215,19 +222,22 @@ function renderCanvas() {
   // the images leave the old page before the new one is in, and without them it is too short to stay scrolled;
   // on small screens what scrolls is the whole page
   const scrolled = [$("canvas"), document.scrollingElement].map((node) => [node, node.scrollTop]);
-  const order = draft.get("order");
+  const order = onScreen().get("order");
+  const canEdit = !preview && canArrange();
   const drawn = [...$("canvas").querySelectorAll("img")];
   const page = el("div", { className: `readme${phone ? " phone" : ""}`, dataset: { theme } });
   if (order.length === 0) {
     page.append(
       el("div", { className: "empty" },
         el("h2", { textContent: "This README is empty" }),
-        el("p", { textContent: canArrange() ? "Start with the piece that goes on top." : "" }),
+        el("p", { textContent: canEdit ? "Start with the piece that goes on top." : "" }),
       ),
     );
   }
-  order.forEach((piece, position) => page.append(pieceAt(piece, position, order, drawn)));
-  if (canArrange()) {
+  order.forEach((piece, position) => page.append(
+    preview ? previewedPiece(piece, drawn) : pieceAt(piece, position, order, drawn),
+  ));
+  if (canEdit) {
     page.append(
       el("button", {
         type: "button", className: "add", onclick: () => openCatalog(),
@@ -235,8 +245,44 @@ function renderCanvas() {
       }),
     );
   }
-  $("canvas").replaceChildren(page);
+  $("canvas").replaceChildren(...(preview ? [bar()] : []), page);
   for (const [node, top] of scrolled) node.scrollTop = top;
+}
+
+// preview of an edit
+
+function openPreview(edit) {
+  if (edit) {
+    const { items, changed, notes } = withEdit(readme, edit.changes);
+    preview = { edit, items, changed, notes };
+    compare(false);
+    const first = document.querySelector(".piece.changed") ?? $("canvas");
+    first.scrollIntoView({ block: changed.length > 0 ? "center" : "start" });
+  } else {
+    const { id } = preview.edit;
+    preview = null;
+    render();
+    $(`preview-${id}`)?.focus({ preventScroll: true });
+  }
+}
+
+function compare(isBefore) {
+  const { edit, items } = preview;
+  preview.isBefore = isBefore;
+  preview.draft = new Draft(isBefore ? readme.items : items, readme.pieces);
+  preview.author = isBefore ? readme.author : edit.show_author ? edit.author : "";
+  render();
+}
+
+const bar = () =>
+  previewBar(preview, editActions(preview.edit, ownerDo), compare, () => openPreview(null));
+
+function previewedPiece(piece, drawn) {
+  const isChanged = preview.changed.includes(piece);
+  return el("div", { className: `piece${isChanged ? " changed" : ""}` },
+    piece === "signature" && !readme.until
+      ? el("span", { className: "missing", textContent: "Signature: shows who edited last and the time left" })
+      : picture(piece, drawn));
 }
 
 function pieceAt(piece, position, order, drawn) {
@@ -427,7 +473,7 @@ function renderPanel() {
   const content = {
     piece: piecePanel,
     visitors: () => visitorsPanel(readme, owner, ownerDo, openPermissions),
-    edits: () => editsPanel(owner.edits, ownerDo),
+    edits: () => editsPanel(owner.edits, ownerDo, openPreview, preview?.edit.id),
   }[tab]();
   $("panel").replaceChildren(
     ...(owner ? [tabs()] : []),
@@ -444,7 +490,9 @@ function tabs() {
       type: "button", role: "tab", ariaSelected: name === tab, textContent,
       onclick: () => {
         tab = name;
-        renderPanel();
+        if (!preview) return renderPanel();
+        preview = null; // the other tabs are about the draft
+        render();
       },
     }),
   );
@@ -624,7 +672,7 @@ document.querySelector(".bar").addEventListener("click", ({ target }) => {
 });
 makeSortable($("canvas"), move);
 $("canvas").addEventListener("click", ({ target }) => {
-  if (selected === null || target.closest(".piece, .add")) return;
+  if (preview || selected === null || target.closest(".piece, .add, .preview")) return;
   selected = null;
   render();
 });

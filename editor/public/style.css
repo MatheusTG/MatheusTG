@@ -147,6 +147,25 @@ img[aria-busy=true]:not([src]):is([data-group=Titles], [data-group=Details]) { h
 .tools button { min-height: 32px; padding: 0 10px; font-size: 14px; border-radius: 0; margin-left: -1px; }
 .tools button:first-child { border-radius: 6px 0 0 6px; }
 .tools button:last-child { border-radius: 0 6px 6px 0; }
+.preview {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: 948px;
+  margin: 0 auto 16px;
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  box-shadow: 0 2px 8px #0003;
+}
+.preview .words { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.piece.changed { outline: 2px dashed #4493f8; outline-offset: 4px; border-radius: 6px; }
+.row [aria-pressed=true] { border-color: var(--accent); box-shadow: inset 0 -2px var(--accent); }
 .empty { padding: 72px 16px; text-align: center; }
 .empty p { margin: 6px 0 18px; opacity: .75; }
 .add { display: block; margin: 0 auto; color: var(--ink); } /* not the color of the README around it */
@@ -363,6 +382,7 @@ body[data-screen=opening], body[data-screen=welcome] { display: block; }
   main { display: block; }
   #canvas { padding: 24px 10px 32px; }
   .readme { padding: 14px; }
+  .preview { position: static; }
   #panel { border: 0; border-top: 1px solid var(--line); scroll-margin-top: 170px; }
 }
 @media (max-width: 560px) {

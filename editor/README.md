@@ -30,7 +30,8 @@ is on air and restarts the clock; when the time is up, the owner's version comes
 - `notices.py`: emails the owner when an edit waits for approval
 - `api/clean.py`: erases the codes of old visitors; `vercel.json` has it called every day
 - `web.py`: what the addresses share
-- `public/`: the page of the editor, for visitors and for the owner
+- `public/`: the page of the editor, for visitors and for the owner, who can see how an edit would
+  look before approving it
 
 Create the tables once with `psql "$DATABASE_URL" -f schema.sql`. The server reads:
 
