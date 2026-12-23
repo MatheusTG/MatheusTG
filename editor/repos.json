@@ -1,11 +1,11 @@
 {
-  "date": "2026-12-22",
+  "date": "2026-12-23",
   "private_not_listed": 15,
   "repos": [
     {"name": "english-lab", "private": true, "status": "Active", "language": "TypeScript", "commits": 210, "recent_commits": 210, "lines": 45974, "started": "2026-12-13", "pull_requests": 44, "tests": 187, "last_commit": "2026-12-21"},
-    {"name": "undergraduate-research-next", "private": true, "status": "Active", "language": "TypeScript", "commits": 1271, "recent_commits": 48, "lines": 228264, "started": "2026-05-01", "pull_requests": 517, "tests": 0, "last_commit": "2026-12-02"},
+    {"name": "undergraduate-research-next", "private": true, "status": "Active", "language": "TypeScript", "commits": 1271, "recent_commits": 42, "lines": 228264, "started": "2026-05-01", "pull_requests": 517, "tests": 0, "last_commit": "2026-12-02"},
     {"name": "ic-features", "private": true, "status": "Active", "language": "TypeScript", "commits": 3, "recent_commits": 0, "lines": 3339, "started": "2026-10-08", "pull_requests": 0, "tests": 0, "last_commit": "2026-10-08"},
-    {"name": "livestock", "private": true, "status": "Active", "language": "TypeScript", "commits": 747, "recent_commits": 0, "lines": 168167, "started": "2026-07-12", "pull_requests": 280, "tests": 459, "last_commit": "2026-09-27"},
+    {"name": "livestock", "private": true, "status": "Active", "language": "TypeScript", "commits": 747, "recent_commits": 0, "lines": 168167, "started": "2026-07-12", "pull_requests": 281, "tests": 459, "last_commit": "2026-09-27"},
     {"name": "json-parser", "private": false, "status": "Source", "language": "C", "commits": 15, "recent_commits": 0, "lines": 698, "started": "2026-04-21", "pull_requests": 0, "tests": 0, "last_commit": "2026-04-28"},
     {"name": "fast-feet", "private": false, "status": "Source", "language": "TypeScript", "commits": 182, "recent_commits": 0, "lines": 9906, "started": "2026-02-06", "pull_requests": 1, "tests": 63, "last_commit": "2026-03-14"},
     {"name": "dogs-next", "private": false, "status": "Archived", "language": "TypeScript", "commits": 41, "recent_commits": 0, "lines": 4363, "started": "2024-06-29", "pull_requests": 0, "tests": 0, "last_commit": "2026-03-04"},
