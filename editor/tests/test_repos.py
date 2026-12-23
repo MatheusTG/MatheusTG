@@ -32,7 +32,7 @@ def table(monkeypatch):
 def draw(phone=False, look=repos.draw, **options):
     default = {
         "title": "Repositories", "shown": ["secret", "tool", "site"], "sort": "last_commit",
-        "columns": ALL, "status": {}, "descriptions": {}, "featured": [],
+        "columns": ALL, "status": {}, "descriptions": {}, "undescribed": [], "featured": [],
     }
     svg = look("dark", phone, **default | options)
     ElementTree.fromstring(svg)
@@ -81,6 +81,15 @@ def test_descriptions(look, phone):
     assert "Cuts &lt;wood&gt;" in full
     height = [int(ElementTree.fromstring(svg).get("height")) for svg in (plain, full)]
     assert height[0] < height[1]
+
+
+@pytest.mark.parametrize("phone", [False, True])
+@pytest.mark.parametrize("look", [repos.draw, repos.cards])
+def test_a_hidden_description_takes_no_space(look, phone):
+    texts = {"tool": "Cuts wood", "site": "Sells wood"}
+    svg = draw(phone, look, descriptions=texts, undescribed=["tool", "deleted"])
+    assert "Cuts wood" not in svg and "Sells wood" in svg
+    assert draw(phone, look, descriptions=texts, undescribed=["tool", "site"]) == draw(phone, look)
 
 
 @pytest.mark.parametrize("columns", [[], ["status"], ["language"], ALL])
@@ -160,6 +169,7 @@ def test_phone_hides_the_columns_left_out():
         {"repos.status": {"agenda": "Live"}},
         {"repos.descriptions": {"agenda": "A phone book"}},
         {"repos.featured": ["agenda", "fintech", "livestock"]},
+        {"repos.undescribed": ["agenda"]},
         {"repos.added": ["new-one", ".github", "a_b.c"]},
     ],
 )
@@ -187,6 +197,7 @@ def test_accepts_choices(items):
         {"repos.descriptions": {"agenda": 1}},
         {"repos.descriptions": "x"},
         {"repos.featured": ["agenda", "fintech", "livestock", "fast-feet"]},
+        {"repos.undescribed": ["unknown"]},
         {"repos.added": ["a/b"]},
         {"repos.added": [".."]},
         {"repos.added": ["a\n"]},

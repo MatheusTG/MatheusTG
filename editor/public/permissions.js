@@ -3,7 +3,7 @@ import { el, label } from "./dom.js";
 const LEVELS = { blocked: "Only me", review: "I approve", free: "Right away" };
 const FILTERS = { all: "All", open: "Open to visitors", used: "In the README" };
 
-const CHOICES = ["shown", "sort", "columns", "status", "featured"];
+const CHOICES = ["shown", "sort", "columns", "status", "undescribed", "featured"];
 
 const kindOf = (item) => {
   const option = item.split(".")[1];
