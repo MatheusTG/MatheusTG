@@ -1,0 +1,75 @@
+import json
+
+import pytest
+
+import collect_repos
+
+
+def commit(date, name="Matheus Teodoro", parents=1):
+    return {"commit": {"author": {"name": name, "date": date}}, "parents": [{}] * parents}
+
+
+OLD = {"status": "Live", "language": "C", "commits": 1, "recent_commits": 0, "lines": 10,
+       "started": "2026-01-01", "pull_requests": 0, "tests": 2, "last_commit": "2026-01-01"}
+
+
+@pytest.fixture
+def repos_file(monkeypatch, tmp_path):
+    file = tmp_path / "repos.json"
+    file.write_text(json.dumps({"date": "2026-01-01", "private_not_listed": 0, "repos": [
+        {"name": "open", "private": False, **OLD}, {"name": "closed", "private": True, **OLD},
+    ]}))
+    monkeypatch.setattr(collect_repos, "REPOS_FILE", file)
+    monkeypatch.setenv("STATS_TOKEN", "stats")
+    monkeypatch.setenv("REPOS_TOKEN", "repos")
+    return file
+
+
+def test_updates_the_numbers_and_keeps_the_rest(repos_file, monkeypatch):
+    commits = {
+        "open": [commit("2026-02-01T12:00:00Z")],
+        "closed": [
+            commit("2026-03-02T01:00:00Z"),  # still the first of March in Brazil
+            commit("2026-03-05T12:00:00Z", parents=2),
+            commit("2026-03-06T12:00:00Z", name="dependabot[bot]"),
+            *[commit("2026-02-03T12:00:00Z")] * 120,
+        ],
+    }
+
+    def answer(url, token=None, body=None):
+        if url.endswith("/user"):
+            return json.dumps({"owned_private_repos": 4})
+        name, rest = url.split("MatheusTG/")[1].split("/", 1)
+        assert token == {"open": "stats", "closed": "repos"}[name]
+        page = int(url.split("&page=")[1])
+        items = commits[name] if rest.startswith("commits") else [{}] * 3
+        return json.dumps(items[(page - 1) * 100:page * 100])
+
+    monkeypatch.setattr(collect_repos, "fetch", answer)
+    collect_repos.main()
+    data = json.loads(repos_file.read_text())
+    first, second = data["repos"]
+    assert (first["name"], first["commits"], first["last_commit"]) == ("closed", 121, "2026-03-01")
+    assert (second["name"], second["commits"], second["pull_requests"]) == ("open", 1, 3)
+    assert (first["lines"], first["tests"], first["status"]) == (10, 2, "Live")
+    assert data["private_not_listed"] == 3
+    assert data["date"] != "2026-01-01"
+
+
+def test_a_repository_it_can_not_read_changes_nothing(repos_file, monkeypatch):
+    before = repos_file.read_text()
+
+    def refuse(url, token=None, body=None):
+        raise SystemExit("404")
+
+    monkeypatch.setattr(collect_repos, "fetch", refuse)
+    with pytest.raises(SystemExit):
+        collect_repos.main()
+    assert repos_file.read_text() == before
+
+
+def test_the_file_keeps_its_format(monkeypatch, tmp_path):
+    original = collect_repos.REPOS_FILE.read_text()
+    monkeypatch.setattr(collect_repos, "REPOS_FILE", tmp_path / "repos.json")
+    collect_repos.write(json.loads(original))
+    assert collect_repos.REPOS_FILE.read_text() == original

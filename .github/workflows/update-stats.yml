@@ -21,10 +21,19 @@ jobs:
           test -n "$STATS_TOKEN" || { echo "::error::The STATS_TOKEN secret is missing"; exit 1; }
           python3 editor/collect.py 2> error.txt || { echo "::error::$(tail -n 1 error.txt)"; exit 1; }
 
+      - name: Collect repositories
+        env:
+          STATS_TOKEN: ${{ secrets.STATS_TOKEN }}
+          REPOS_TOKEN: ${{ secrets.REPOS_TOKEN }}
+        run: |
+          test -n "$REPOS_TOKEN" || { echo "::error::The REPOS_TOKEN secret is missing"; exit 1; }
+          python3 editor/collect_repos.py 2> error.txt || { echo "::error::$(tail -n 1 error.txt)"; exit 1; }
+
       - name: Commit changes
+        if: ${{ !cancelled() }} # what could be collected goes up even if the other part failed
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add editor/stats.json
+          git add editor/stats.json editor/repos.json
           git diff --cached --quiet || git commit -m "chore: update profile stats"
           git push
