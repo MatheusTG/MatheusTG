@@ -58,8 +58,10 @@ def test_public_answer_hides_names_and_messages(urls):
 
 
 def test_visitor_is_told_if_the_edit_waits(urls):
-    assert ask(urls["edit"], "POST", edit({"card.color": "green"})) == (201, {"status": "live"})
-    assert ask(urls["edit"], "POST", edit({"card.phrase": "Hi"})) == (201, {"status": "pending"})
+    status, live = ask(urls["edit"], "POST", edit({"card.color": "green"}))
+    assert (status, live["status"]) == (201, "live")
+    assert ask(urls["readme"])[1]["edit"] == live["id"]
+    assert ask(urls["edit"], "POST", edit({"card.phrase": "Hi"}))[1]["status"] == "pending"
 
 
 def test_refusal_says_why(urls):
@@ -111,6 +113,28 @@ def test_owner_approves_an_edit(urls, owner):
     assert ask(urls["readme"])[1]["items"]["card.phrase"] == "Hi"
     ask(urls["owner"], "POST", {"remove": waiting["id"]}, **owner)
     assert "card.phrase" not in ask(urls["readme"])[1]["items"]
+
+
+def test_owner_publishes_over_what_a_visitor_changed(urls, owner):
+    ask(urls["edit"], "POST", edit({"card.color": "green"}))
+    ask(urls["owner"], "POST", {"items": {"card.color": "red"}}, **owner)
+    readme = ask(urls["readme"])[1]
+    assert (readme["items"]["card.color"], readme["until"]) == ("red", None)
+    assert ask(urls["owner"], **owner)[1]["edits"][0]["status"] == "removed"
+
+
+def test_owner_publishes_beside_what_a_visitor_changed(urls, owner):
+    ask(urls["edit"], "POST", edit({"card.color": "green"}))
+    ask(urls["owner"], "POST", {"items": {"card.phrase": "Hi"}}, **owner)
+    items = ask(urls["readme"])[1]["items"]
+    assert (items["card.color"], items["card.phrase"]) == ("green", "Hi")
+
+
+def test_edits_that_are_over_stay_in_the_history(urls, owner, db):
+    storage.submit(db, {"card.color": "green"}, now() - timedelta(hours=2), "old")
+    db.commit()
+    ask(urls["owner"], "POST", {"items": {"card.color": "red"}}, **owner)
+    assert ask(urls["owner"], **owner)[1]["edits"][0]["status"] == "live"
 
 
 def test_owner_changes_the_profile_and_the_settings(urls, owner):

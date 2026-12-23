@@ -1,5 +1,5 @@
 import { designList, pieceList } from "./catalog.js";
-import { $, el, label, period, plural } from "./dom.js";
+import { $, clock, el, label, period, plural } from "./dom.js";
 import { makeSortable } from "./drag.js";
 import { Draft } from "./draft.js";
 import { accessField, accessSelect, editsPanel, visitorsPanel } from "./owner.js";
@@ -52,7 +52,7 @@ async function ownerDo(change, done) {
 
 const images = new Map();
 
-function image(piece, design, phone) {
+function bodyOf(piece, design) {
   const items = { order: [piece] };
   const { link, ...options } = readme.pieces[piece].options;
   for (const option of Object.keys(options)) {
@@ -60,12 +60,18 @@ function image(piece, design, phone) {
   }
   items[`${piece}.design`] = design;
   const body = { items, theme, phone, author: readme.author };
+  if (piece === "signature") body.until = readme.until;
+  return body;
+}
+
+function image(body) {
   const key = JSON.stringify(body);
   if (!images.has(key)) {
     const drawing = request("/api/preview", body).then(async (response) =>
       URL.createObjectURL(await response.blob()),
     );
     drawing.catch(() => images.delete(key));
+    if (body.until) return drawing; // its clock starts when it is drawn, so it can't be kept
     images.set(key, drawing);
   }
   return images.get(key);
@@ -73,7 +79,11 @@ function image(piece, design, phone) {
 
 async function show(img) {
   const { piece, design } = img.dataset;
-  const drawing = image(piece, design || draft.design(piece), phone);
+  const body = bodyOf(piece, design || draft.design(piece));
+  const key = JSON.stringify(body);
+  if (img.key === key) return;
+  img.key = key;
+  const drawing = image(body);
   img.drawing = drawing;
   img.ariaBusy = true;
   try {
@@ -81,7 +91,7 @@ async function show(img) {
     // a newer version may have been asked for while this one was being drawn
     if (img.drawing === drawing) img.src = url;
   } catch {
-    if (img.drawing === drawing) img.ariaBusy = false;
+    if (img.drawing === drawing) img.ariaBusy = img.key = false;
     toast("This image could not be drawn");
   }
 }
@@ -92,7 +102,7 @@ async function drawAhead() {
   await Promise.allSettled([...document.querySelectorAll("img[data-piece]")].map((img) => img.drawing));
   for (const [piece, { designs }] of Object.entries(readme.pieces)) {
     if (piece === "signature") continue; // the catalog shows a text in its place
-    await Promise.allSettled(Object.keys(designs).map((design) => image(piece, design, phone)));
+    await Promise.allSettled(Object.keys(designs).map((design) => image(bodyOf(piece, design))));
   }
 }
 
@@ -149,6 +159,7 @@ function renderBar() {
   const changes = Object.keys(draft.changes);
   const waits = changes.some((item) => accessTo(item) === "review");
   $("status").textContent = status();
+  renderClock();
   $("undo").disabled = !draft.canUndo;
   $("publish").disabled = changes.length === 0;
   $("publish").textContent = owner
@@ -164,12 +175,29 @@ function renderBar() {
   }
 }
 
+const secondsLeft = () => Math.floor((new Date(readme.until) - Date.now()) / 1000);
+
+function renderClock() {
+  const left = secondsLeft();
+  $("on-air").hidden = !readme.until || left < 0;
+  if ($("on-air").hidden) return;
+  const mine = localStorage.getItem("my-edit") === String(readme.edit);
+  const whose = mine ? "Your edit" : `An edit by ${readme.author || "a visitor"}`;
+  const time = left < 86400 ? clock(left) : period(left / 60);
+  $("on-air").replaceChildren(`${whose} is on air: `, el("strong", { textContent: time }), " left");
+}
+
+/** Every second. When the time is up, what is on air comes back, unless there are changes to lose. */
+function tick() {
+  if (!draft || !readme.until) return;
+  renderClock();
+  if (secondsLeft() >= 0) return;
+  readme.until = null;
+  if (Object.keys(draft.changes).length > 0) return renderBar();
+  restart().then(() => toast("The time of the edit is up"), () => {});
+}
+
 function status() {
-  const left = Math.ceil((new Date(readme.until) - Date.now()) / 60000);
-  if (readme.until && left > 0) {
-    const by = readme.author ? `by ${readme.author}` : "from a visitor";
-    return `An edit ${by} is on air for ${period(left)} more`;
-  }
   if (owner) return readme.visitors ? "Visitors can edit" : "Visitors can't edit";
   return readme.visitors ? "" : "Editing is closed right now";
 }
@@ -212,10 +240,10 @@ function pieceAt(piece, position, order, drawn) {
       select(position);
     },
   });
-  if (piece === "signature" && !readme.author) {
+  if (piece === "signature" && !readme.until) {
     pick.append(el("span", {
       className: "missing",
-      textContent: "Signature: shows the name of the last editor, and is invisible until then",
+      textContent: "Signature: shows who edited last and the time left. Invisible while no edit is on air",
     }));
   } else {
     pick.append(picture(piece, drawn));
@@ -295,7 +323,7 @@ function renderCatalog() {
   };
   const framed = (piece, design) =>
     el("span", { className: "frame", dataset: { theme } },
-      piece === "signature" ? "Last edited by…" : picture(piece, drawn, design));
+      piece === "signature" ? "59:59 left · last edited by…" : picture(piece, drawn, design));
   $("designs").replaceChildren(
     ...designList(pieces, draft, shelf, can, framed, { choose, add: addPiece, remove: removePiece }),
   );
@@ -498,9 +526,10 @@ async function publish() {
     return;
   }
   try {
+    const visitor = readme.until;
     await request("/api/owner", { items: draft.changes });
     await restart();
-    toast("Published");
+    toast(visitor && !readme.until ? "Published, in place of the visitor's edit" : "Published");
   } catch (error) {
     toast(`Not published: ${error.message}`);
   }
@@ -513,7 +542,8 @@ async function sendEdit({ author, show_author, message }) {
     show_author: show_author.checked,
     message: message.value,
   });
-  const { status: sent } = await answer.json();
+  const { id, status: sent } = await answer.json();
+  localStorage.setItem("my-edit", id);
   await restart();
   toast(sent === "live" ? "Your edit is on air" : "Sent. It goes on air when Matheus approves it");
 }
@@ -582,7 +612,7 @@ document.querySelectorAll("[data-close]").forEach((button) => {
 addEventListener("beforeunload", (event) => {
   if (draft && Object.keys(draft.changes).length > 0) event.preventDefault();
 });
-setInterval(() => draft && renderBar(), 30000);
+setInterval(tick, 1000);
 
 if (location.search === "?login=refused") {
   toast("Only Matheus can sign in as the owner");

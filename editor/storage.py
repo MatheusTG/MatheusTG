@@ -105,6 +105,17 @@ def remove(db, edit_id):
     db.execute("update edits set status = 'removed' where id = %s", [edit_id])
 
 
+def take_down(db, items, now):
+    """Removes what is on air over these items, so that the owner's version shows."""
+    db.execute(
+        """
+        update edits set status = 'removed'
+        where status = 'live' and live_at + duration > %s and changes ?| %s
+        """,
+        [now, list(items)],
+    )
+
+
 def history(db):
     """For the owner only: includes the private messages."""
     edits = db.cursor(row_factory=dict_row).execute("select * from edits order by id desc")
@@ -114,7 +125,7 @@ def history(db):
 def on_air(db, now):
     edits = db.cursor(row_factory=class_row(Edit)).execute(
         """
-        select changes, live_at, duration, author, show_author
+        select id, changes, live_at, duration, author, show_author
         from edits where status = 'live' order by live_at, id
         """
     )
