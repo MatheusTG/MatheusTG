@@ -10,7 +10,8 @@ is on air and restarts the clock; when the time is up, the owner's version comes
 - `storage.py` and `schema.sql`: profile, permissions, settings and edits, in Postgres
 - `texts.py`: limits and blocked words for what visitors write; the list of words is a setting
 - `pieces.py`: the pieces, the designs of each one, the values it accepts and what each slot draws
-- `drawings/`: one file for each piece, and `svg.py` with what they share, like colors and fonts
+- `drawings/`: one file for each piece, and `svg.py` with what they share, like colors and fonts.
+  The banner also tells stories, in `typo.py`, `bug.py` and `laptop.py`, all made with `story.py`
 - `repos.json`: the repositories of the table. `collect_repos.py` updates the commits and the pull
   requests every day, and brings the repositories that the owner added in the editor. In the editor the owner also chooses which ones show, their order,
   status and descriptions, and a new one only shows up in the profile after being chosen there

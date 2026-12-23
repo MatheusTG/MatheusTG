@@ -143,7 +143,10 @@ TITLES = {
 PIECES = {
     "banner": Piece(
         "Introduction",
-        {"threads": Design(banner.draw)},
+        {
+            "threads": Design(banner.draw),
+            **{name: Design(draw) for name, draw in banner.STORIES.items()},
+        },
         {
             "name": Text("Matheus Teodoro", 16),
             "role": Text("Data Science & Data Quality", 36),

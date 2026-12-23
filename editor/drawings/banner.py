@@ -1,4 +1,8 @@
+from functools import partial
+
+from drawings import bug, laptop, typo
 from drawings.scenes import DOTS, SCENES, THREADS
+from drawings.story import mix
 from drawings.svg import Picture
 
 # each scene sways for a while and then turns into the next; the last frame closes the loop
@@ -25,14 +29,6 @@ THREAD_PATHS = [[path(frame.threads[i]) for frame in FRAMES] for i in range(THRE
 DOT_XS = [[f"{round(frame.dots[i][0], 1):g}" for frame in FRAMES] for i in range(DOTS)]
 DOT_YS = [[f"{round(frame.dots[i][1], 1):g}" for frame in FRAMES] for i in range(DOTS)]
 FILLS = [str(frame.fill) for frame in FRAMES]
-
-
-def mix(start, end, amount):
-    channels = (
-        round(int(start[i:i + 2], 16) * (1 - amount) + int(end[i:i + 2], 16) * amount)
-        for i in (1, 3, 5)
-    )
-    return "#" + "".join(f"{channel:02x}" for channel in channels)
 
 
 def animate(attribute, values, delay):
@@ -78,20 +74,25 @@ def threads_and_dots(colors, moving):
     )
 
 
-def draw(theme, phone, name, role, tagline):
-    width, height = (440, 364) if phone else (880, 310)
-    p = Picture(width, height, theme, f"{name}, {role}")
+def still_and_moving(draw):
+    return f'<g class="moving">{draw(moving=True)}</g>\n<g class="still">{draw(moving=False)}</g>'
+
+
+def frame(p, phone, art, place, fade):
+    """The background, with the art on the right, or below the texts in a phone."""
     card, blue = p.colors["card"], p.colors["blue"]
+    solid, *steps = fade
+    vanish = "\n".join(
+        f'<stop offset="{offset:g}" stop-color="#fff" stop-opacity="{opacity:g}"/>'
+        for offset, opacity in zip(steps, (0.8, 0.4, 0.1, 0), strict=True)
+    )
     p.define(f"""\
-<clipPath id="corners"><rect width="{width}" height="{height + 14}" rx="14"/></clipPath>
+<clipPath id="corners"><rect width="{p.width}" height="{p.height + 14}" rx="14"/></clipPath>
 <linearGradient id="vanish" x2="0" y2="1">
-<stop offset=".52" stop-color="#fff"/>
-<stop offset=".66" stop-color="#fff" stop-opacity=".8"/>
-<stop offset=".8" stop-color="#fff" stop-opacity=".4"/>
-<stop offset=".91" stop-color="#fff" stop-opacity=".1"/>
-<stop offset="1" stop-color="#fff" stop-opacity="0"/>
+<stop offset="{solid:g}" stop-color="#fff"/>
+{vanish}
 </linearGradient>
-<mask id="bottom"><rect width="{width}" height="{height}" fill="url(#vanish)"/></mask>
+<mask id="bottom"><rect width="{p.width}" height="{p.height}" fill="url(#vanish)"/></mask>
 <radialGradient id="glow">
 <stop stop-color="{blue}" stop-opacity=".22"/>
 <stop offset="1" stop-color="{blue}" stop-opacity="0"/>
@@ -101,15 +102,17 @@ def draw(theme, phone, name, role, tagline):
 </linearGradient>""")
     p.add(f"""\
 <g clip-path="url(#corners)"><g mask="url(#bottom)">
-<rect width="{width}" height="{height}" fill="{card}"/>
-<g{' transform="translate(-440 90)"' if phone else ""}>
+<rect width="{p.width}" height="{p.height}" fill="{card}"/>
+<g{place}>
 <rect x="440" y="-30" width="460" height="340" fill="url(#glow)"/>
-<g class="moving">{threads_and_dots(p.colors, moving=True)}</g>
-<g class="still">{threads_and_dots(p.colors, moving=False)}</g>
+{still_and_moving(art)}
 </g>""")
     if not phone:
-        p.add(f'<rect width="560" height="{height}" fill="url(#behind-text)"/>')
+        p.add(f'<rect width="560" height="{p.height}" fill="url(#behind-text)"/>')
     p.add("</g></g>")
+
+
+def write(p, phone, name, role, tagline):
     if phone:
         p.text(28, 58, 42, name, weight=700)
         y = p.paragraph(28, 92, 24, role, 28, "blue", 700)
@@ -118,4 +121,38 @@ def draw(theme, phone, name, role, tagline):
         p.text(40, 118, 52, name, weight=700)
         p.text(40, 158, 24, role, "blue", 700)
         p.text(40, 190, 16.5, tagline, "mute")
+
+
+def blank(theme, phone, title):
+    width, height = (440, 364) if phone else (880, 310)
+    return Picture(width, height, theme, title)
+
+
+def draw(theme, phone, name, role, tagline):
+    p = blank(theme, phone, f"{name}, {role}")
+    place = ' transform="translate(-440 90)"' if phone else ""
+    frame(p, phone, partial(threads_and_dots, p.colors), place, (0.52, 0.66, 0.8, 0.91, 1))
+    write(p, phone, name, role, tagline)
     return p.svg()
+
+
+def tell(story, theme, phone, name, role, tagline):
+    p = blank(theme, phone, f"{name}, {role}: {story.title}")
+    place, fade = "", (0.52, 0.66, 0.8, 0.91, 1)
+    if phone:  # smaller, to fit below the texts, and visible almost to the bottom
+        place, fade = ' transform="translate(-362 135) scale(.85)"', (0.84, 0.89, 0.94, 0.97, 1)
+    frame(p, phone, partial(story.draw, p.colors), place, fade)
+    write(p, phone, name, role, tagline)
+    p.add(f"<g{place}>")
+    for kind in ("moving", "still"):
+        p.add(f'<g class="{kind}">')
+        story.write(p, moving=kind == "moving")
+        p.add("</g>")
+    p.add("</g>")
+    return p.svg()
+
+
+STORIES = {
+    name: partial(tell, story)
+    for name, story in {"typo": typo.STORY, "bug": bug.STORY, "laptop": laptop.STORY}.items()
+}
