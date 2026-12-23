@@ -61,5 +61,5 @@ called `editor_test`.
 ```sh
 pip install "psycopg[binary]" pytest
 TEST_DATABASE_URL=postgresql://localhost/postgres pytest
-node --test tests/draft.test.mjs
+node --test tests/*.test.mjs
 ```
