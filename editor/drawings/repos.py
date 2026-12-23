@@ -56,14 +56,21 @@ def in_order(sort):
     return sorted(REPOS, key=lambda repo: repo[sort] or 0, reverse=True)
 
 
-def chosen(shown, sort, status):
+def chosen(shown, sort, status, descriptions, undescribed):
     """The repositories of the table. Names that are no longer in repos.json are left out."""
     if sort == "manual":
         repos = {repo["name"]: repo for repo in REPOS}
         listed = [repos[name] for name in shown if name in repos]
     else:
         listed = [repo for repo in in_order(sort) if repo["name"] in shown]
-    return [repo | {"status": status.get(repo["name"], repo["status"])} for repo in listed]
+    return [
+        repo | {
+            "status": status.get(repo["name"], repo["status"]),
+            # a hidden description stays written in the editor
+            "about": "" if repo["name"] in undescribed else descriptions.get(repo["name"], ""),
+        }
+        for repo in listed
+    ]
 
 
 def first(repos, featured):
@@ -95,9 +102,9 @@ def frame(theme, phone, height, title, repos, sort, featured):
     return p
 
 
-def draw(theme, phone, title, shown, sort, columns, status, descriptions, featured):
-    repos = first(chosen(shown, sort, status), featured)
-    texts = [wrap(descriptions.get(repo["name"], ""), 58 if phone else 100) for repo in repos]
+def draw(theme, phone, title, shown, sort, columns, status, descriptions, undescribed, featured):
+    repos = first(chosen(shown, sort, status, descriptions, undescribed), featured)
+    texts = [wrap(repo["about"], 58 if phone else 100) for repo in repos]
     row = 46 if phone and {"language", "last_commit"} & set(columns) else 28  # one or two lines
     height = (126 if phone else 154) + sum(row + 17 * len(text) for text in texts)
     p = frame(theme, phone, height, title, repos, sort, featured)
@@ -108,8 +115,8 @@ def draw(theme, phone, title, shown, sort, columns, status, descriptions, featur
     return p.svg()
 
 
-def cards(theme, phone, title, shown, sort, columns, status, descriptions, featured):
-    repos = first(chosen(shown, sort, status), featured)
+def cards(theme, phone, title, shown, sort, columns, status, descriptions, undescribed, featured):
+    repos = first(chosen(shown, sort, status, descriptions, undescribed), featured)
     large = [repo for repo in repos if repo["name"] in featured]
     small = repos[len(large):]
     side = 1 if phone else 2
@@ -118,7 +125,7 @@ def cards(theme, phone, title, shown, sort, columns, status, descriptions, featu
     for group in rows:
         is_large = group[0]["name"] in featured
         width = 392 if phone else 832 if is_large else 408
-        texts = [wrap(descriptions.get(repo["name"], ""), (width - 36) // 7) for repo in group]
+        texts = [wrap(repo["about"], (width - 36) // 7) for repo in group]
         height = 46 + 19 * max(map(len, texts)) + (4 if is_large else 0)
         if {"language", "commits", "last_commit"} & set(columns):
             height += 30 if any(texts) else 24

@@ -235,6 +235,7 @@ PIECES = {
                 {status: status for status in repos.STATUSES},
             ),
             "descriptions": Texts(dict.fromkeys(LISTED, ""), 80),
+            "undescribed": Some([], {name: name for name in LISTED}),
             "featured": Some([], {name: name for name in LISTED}, at_most=3),
             "added": NewRepos([], 10),
         },

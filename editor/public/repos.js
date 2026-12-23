@@ -40,7 +40,7 @@ function isPublic(name) {
   return answers.get(name);
 }
 
-const OPTIONS = ["shown", "sort", "columns", "status", "descriptions", "featured", "added"];
+const OPTIONS = ["shown", "sort", "columns", "status", "descriptions", "undescribed", "featured", "added"];
 
 /**
  * What the list of repositories shows. "change" gets the new values and the id of what keeps
@@ -49,7 +49,7 @@ const OPTIONS = ["shown", "sort", "columns", "status", "descriptions", "featured
  */
 export function reposFields(options, draft, can, change, type, owned) {
   const read = (option) => draft.get(`repos.${option}`);
-  const [shown, sort, columns, status, descriptions, featured, added] = OPTIONS.map(read);
+  const [shown, sort, columns, status, descriptions, undescribed, featured, added] = OPTIONS.map(read);
   const open = Object.fromEntries(OPTIONS.map((option) => [option, can(`repos.${option}`)]));
   if (!Object.values(open).includes(true)) {
     return [el("p", { className: "note", textContent: "Only the owner can choose what the list shows" })];
@@ -103,12 +103,39 @@ export function reposFields(options, draft, can, change, type, owned) {
   function description(name) {
     const id = `repos-description-${name}`;
     const input = el("input", {
-      id, value: descriptions[name], maxLength: options.descriptions.limit,
+      id, className: undescribed.includes(name) ? "off" : "", value: descriptions[name], maxLength: options.descriptions.limit,
       placeholder: "What it is", ariaLabel: `Description of ${name}`, disabled: !open.descriptions,
       // reads the draft again, because typing doesn't draw this panel again
       oninput: () => type("repos.descriptions", { ...read("descriptions"), [name]: input.value }, id),
     });
     return input;
+  }
+
+  /** The text stays written, but out of the picture. */
+  function visibility(name) {
+    const isHidden = undescribed.includes(name);
+    const id = `repos-visibility-${name}`;
+    return el("button", {
+      type: "button", id, textContent: isHidden ? "Show" : "Hide", disabled: !open.undescribed,
+      ariaLabel: `${isHidden ? "Show" : "Hide"} the description of ${name}`,
+      onclick: () => change({
+        "repos.undescribed": isHidden ? undescribed.filter((other) => other !== name) : [...undescribed, name],
+      }, id),
+    });
+  }
+
+  /** Hides or shows every description in one step. */
+  function allDescriptions() {
+    const isHidden = shown.every((name) => undescribed.includes(name));
+    return el("button", {
+      type: "button", id: "repos-descriptions", disabled: !open.undescribed,
+      textContent: isHidden ? "Show all descriptions" : "Hide all descriptions",
+      onclick: () => change({
+        "repos.undescribed": isHidden
+          ? undescribed.filter((name) => !shown.includes(name))
+          : [...new Set([...undescribed, ...shown])],
+      }, "repos-descriptions"),
+    });
   }
 
   function show(name, id) {
@@ -131,6 +158,7 @@ export function reposFields(options, draft, can, change, type, owned) {
               (value) => change({ "repos.status": { ...status, [name]: value } }, `repos-status-${name}`),
               { ariaLabel: `Status of ${name}` }),
             description(name),
+            visibility(name),
             star(name),
           ]
         : []),
@@ -234,6 +262,7 @@ export function reposFields(options, draft, can, change, type, owned) {
         el("span", { className: "count", textContent: `${shown.length}/${names.length}` }),
       ),
       el("p", { className: "note", textContent: `★ goes to the top, up to ${options.featured.at_most}` }),
+      allDescriptions(),
       el("ul", { className: "repos" }, ...names.map(row)),
     ),
     open.added ? addition() : null,
