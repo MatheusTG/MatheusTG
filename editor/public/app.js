@@ -3,6 +3,7 @@ import { $, el, label, period, plural } from "./dom.js";
 import { makeSortable } from "./drag.js";
 import { Draft } from "./draft.js";
 import { accessField, accessSelect, editsPanel, visitorsPanel } from "./owner.js";
+import { filterButtons, globalLevels, pieceLevels, summary } from "./permissions.js";
 import { load, request } from "./server.js";
 import { tour, welcome } from "./welcome.js";
 
@@ -337,12 +338,56 @@ function changeFromCatalog(values, position) {
   renderCatalog();
 }
 
+// permissions of everything, for the owner
+
+let filter = "all";
+let saving = Promise.resolve();
+
+/** Shows the change at once and saves in the background, one after the other. */
+function setPermissions(change) {
+  Object.assign(readme.access, change.access);
+  readme.visitors = change.visitors ?? readme.visitors;
+  renderPermissions();
+  saving = saving.then(async () => {
+    try {
+      await request("/api/owner", change);
+      toast("Permissions saved");
+    } catch (error) {
+      toast(`Not saved: ${error.message}`);
+      await open().catch(() => {}); // back to what the server has
+      renderPermissions();
+    }
+  });
+}
+
+function openPermissions() {
+  renderPermissions();
+  $("permissions").showModal();
+  $("each").scrollTop = 0;
+}
+
+function renderPermissions() {
+  const { key } = document.activeElement.dataset;
+  const set = (items, level) =>
+    setPermissions({ access: Object.fromEntries(items.map((item) => [item, level])) });
+  $("permissions-count").textContent = summary(readme);
+  $("global").replaceChildren(
+    ...globalLevels(readme, set, (visitors) => setPermissions({ visitors })),
+  );
+  $("filters").replaceChildren(...filterButtons(filter, (chosen) => {
+    filter = chosen;
+    renderPermissions();
+  }));
+  $("cards").replaceChildren(...pieceLevels(readme, draft.get("order"), filter, set));
+  if (key) document.querySelector(`#permissions [data-key="${key}"]`)?.focus({ preventScroll: true });
+}
+
 // options
 
 function renderPanel() {
   const content = {
     piece: piecePanel,
-    visitors: () => visitorsPanel(readme, owner, ownerDo),
+    visitors: () => visitorsPanel(readme, owner, ownerDo, openPermissions),
     edits: () => editsPanel(owner.edits, ownerDo),
   }[tab]();
   $("panel").replaceChildren(
@@ -523,6 +568,10 @@ $("back").addEventListener("click", () => {
   shelf = null;
   renderCatalog();
   document.querySelector(`[data-entry="${piece}"]`).focus();
+});
+$("permissions").addEventListener("close", async () => {
+  await saving;
+  render();
 });
 $("catalog").addEventListener("close", () => {
   document.querySelector(".piece.selected")?.scrollIntoView({ block: "center" });

@@ -177,7 +177,7 @@ dialog::backdrop { background: #0009; }
 dialog form { display: grid; gap: 14px; }
 dialog form label:not(.check) { display: grid; gap: 6px; font-weight: 600; }
 .dialog-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-#catalog {
+.wide {
   width: min(1120px, calc(100vw - 32px));
   max-width: none;
   height: min(780px, calc(100dvh - 32px));
@@ -185,9 +185,9 @@ dialog form label:not(.check) { display: grid; gap: 6px; font-weight: 600; }
   padding: 0;
   overflow: hidden;
 }
-#catalog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
-#catalog .dialog-head { padding: 14px 20px; border-bottom: 1px solid var(--line); }
-#catalog-count { margin-right: auto; }
+.wide[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.wide .dialog-head { padding: 14px 20px; border-bottom: 1px solid var(--line); }
+#catalog-count, #permissions-count { margin-right: auto; }
 #back { display: none; }
 .shelves { display: grid; grid-template-columns: 270px minmax(0, 1fr); min-height: 0; }
 #pieces { overflow: auto; padding: 16px 12px; background: var(--back); border-right: 1px solid var(--line); }
@@ -256,6 +256,31 @@ dialog form label:not(.check) { display: grid; gap: 6px; font-weight: 600; }
   color: var(--surface);
 }
 #toast:empty { display: none; }
+
+.rules { display: grid; grid-template-columns: 320px minmax(0, 1fr); min-height: 0; }
+#global { overflow: auto; padding: 20px; background: var(--back); border-right: 1px solid var(--line); }
+.rule { display: grid; gap: 6px; margin-top: 20px; }
+.rule .top { display: flex; justify-content: space-between; align-items: center; }
+.rule .note { font-size: 13px; }
+.mixed { padding: 0 8px; border: 1px dashed var(--line); border-radius: 10px; color: var(--mute); font-size: 12px; }
+#each { overflow: auto; padding: 20px; }
+#filters { margin-bottom: 16px; }
+#cards { columns: 2 340px; column-gap: 14px; }
+.card { break-inside: avoid; margin-bottom: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; }
+.card-head { display: flex; align-items: center; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.card-head > div:first-child { margin-right: auto; }
+.card-head .note { font-size: 12px; }
+.item { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-top: 8px; }
+.item > span { min-width: 0; overflow-wrap: anywhere; }
+.item[data-level=blocked] > span { color: var(--mute); }
+.levels { display: flex; flex: none; }
+.levels button { width: 82px; min-height: 30px; margin-left: -1px; padding: 0; border-radius: 0; font-size: 13px; color: var(--mute); white-space: nowrap; }
+.levels button:first-child { margin: 0; border-radius: 6px 0 0 6px; }
+.levels button:last-child { border-radius: 0 6px 6px 0; }
+.levels [aria-pressed=true] { position: relative; font-weight: 600; color: #fff; background: #57606a; border-color: #57606a; }
+.levels [aria-pressed=true][data-level=review] { background: #9a6700; border-color: #9a6700; }
+.levels [aria-pressed=true][data-level=free] { background: #1a7f37; border-color: #1a7f37; }
+.rule .levels button { flex: 1; min-height: 34px; }
 
 /* the screen before the editor */
 body[data-screen=opening] > :not(.opening), body[data-screen=welcome] > :not(#welcome, #toast), body[data-screen=editor] > :is(.opening, #welcome) { display: none; }
@@ -333,8 +358,14 @@ body[data-screen=opening], body[data-screen=welcome] { display: block; }
   #panel { scroll-margin-top: 125px; }
 }
 @media (max-width: 700px) {
-  #catalog { width: 100vw; height: 100dvh; margin: 0; border: 0; border-radius: 0; }
-  #catalog .dialog-head { padding: 10px 14px; }
+  .wide { width: 100vw; height: 100dvh; margin: 0; border: 0; border-radius: 0; }
+  .wide .dialog-head { padding: 10px 14px; }
+  .rules { display: block; overflow: auto; }
+  #permissions-count { display: none; }
+  #permissions-title { margin-right: auto; }
+  #global { border: 0; border-bottom: 1px solid var(--line); padding: 14px; }
+  #each { padding: 14px; }
+  .card-head { flex-wrap: wrap; }
   #catalog-count { display: none; }
   #catalog-title { margin-right: auto; }
   .shelves { grid-template-columns: minmax(0, 1fr); }
