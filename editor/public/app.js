@@ -73,12 +73,24 @@ async function show(img) {
   const { piece, design } = img.dataset;
   const drawing = image(piece, design || draft.design(piece), phone);
   img.drawing = drawing;
+  img.ariaBusy = true;
   try {
     const url = await drawing;
     // a newer version may have been asked for while this one was being drawn
     if (img.drawing === drawing) img.src = url;
   } catch {
+    if (img.drawing === drawing) img.ariaBusy = false;
     toast("This image could not be drawn");
+  }
+}
+
+/** Draws the whole catalog ahead, after what is on the screen, so that it opens ready. */
+async function drawAhead() {
+  if (!canArrange()) return;
+  await Promise.allSettled([...document.querySelectorAll("img[data-piece]")].map((img) => img.drawing));
+  for (const [piece, { designs }] of Object.entries(readme.pieces)) {
+    if (piece === "signature") continue; // the catalog shows a text in its place
+    await Promise.allSettled(Object.keys(designs).map((design) => image(piece, design, phone)));
   }
 }
 
@@ -93,7 +105,11 @@ function picture(piece, drawn, design = "") {
   );
   const img =
     known === -1
-      ? el("img", { alt: label(piece), draggable: false, dataset: { piece, design } })
+      ? el("img", {
+          alt: label(piece), draggable: false,
+          dataset: { piece, design, group: readme.pieces[piece].group },
+          onload: () => (img.ariaBusy = false),
+        })
       : drawn.splice(known, 1)[0];
   show(img);
   return img;
@@ -466,6 +482,7 @@ document.querySelector(".bar").addEventListener("click", ({ target }) => {
   else return;
   renderBar();
   renderCanvas();
+  drawAhead();
 });
 makeSortable($("canvas"), move);
 $("canvas").addEventListener("click", ({ target }) => {
@@ -500,7 +517,7 @@ if (location.search === "?login=refused") {
   toast("Only Matheus can sign in as the owner");
   history.replaceState(null, "", "/");
 }
-restart().catch(() => {
+restart().then(drawAhead, () => {
   $("canvas").replaceChildren(
     el("p", { textContent: "The editor could not open. Reload the page to try again." }),
   );
