@@ -205,6 +205,9 @@ function status() {
 // README
 
 function renderCanvas() {
+  // the images leave the old page before the new one is in, and without them it is too short to stay scrolled;
+  // on small screens what scrolls is the whole page
+  const scrolled = [$("canvas"), document.scrollingElement].map((node) => [node, node.scrollTop]);
   const order = draft.get("order");
   const drawn = [...$("canvas").querySelectorAll("img")];
   const page = el("div", { className: `readme${phone ? " phone" : ""}`, dataset: { theme } });
@@ -226,6 +229,7 @@ function renderCanvas() {
     );
   }
   $("canvas").replaceChildren(page);
+  for (const [node, top] of scrolled) node.scrollTop = top;
 }
 
 function pieceAt(piece, position, order, drawn) {
