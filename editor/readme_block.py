@@ -6,18 +6,22 @@ from pieces import SLOTS
 
 # the breaks are inside the tags because a space inside a link shows up underlined,
 # and no line starts with ">" because Markdown would read it as a quote
+# the first place goes to the right, so that a small piece there shares its row with the next ones
 SLOT = """\
 <a href="{address}/api/link?n={slot}"><picture><source
   media="(max-width: 600px) and (prefers-color-scheme: dark)"
   srcset="{image}&amp;theme=dark&amp;phone=1"><source
   media="(max-width: 600px)" srcset="{image}&amp;theme=light&amp;phone=1"><source
   media="(prefers-color-scheme: dark)" srcset="{image}&amp;theme=dark"><img
-  src="{image}&amp;theme=light" alt="Piece {slot} of this README"></picture></a>"""
+  src="{image}&amp;theme=light" alt="Piece {slot} of this README"{side}></picture></a>"""
 
 
 def block(address):
     return "\n".join(
-        SLOT.format(address=address, slot=slot, image=f"{address}/api/slot?n={slot}")
+        SLOT.format(
+            address=address, slot=slot, image=f"{address}/api/slot?n={slot}",
+            side=' align="right"' if slot == 1 else "",
+        )
         for slot in range(1, SLOTS + 1)
     )
 

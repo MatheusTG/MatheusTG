@@ -7,6 +7,7 @@ from drawings import (
     banner,
     button,
     divider,
+    edit,
     journey,
     now,
     repos,
@@ -21,6 +22,7 @@ from rules import EditRefused
 SLOTS = 16
 LINK_LIMIT = 300
 PROFILE_URL = "https://github.com/MatheusTG"
+EDITOR_URL = "https://matheustg-readme.vercel.app"
 LINK = r"(https://[a-zA-Z0-9.-]+([/?#][!-~]*)?|mailto:[a-zA-Z0-9.+_-]+@[a-zA-Z0-9.-]+)?"
 
 
@@ -99,6 +101,24 @@ PIECES = {
         link="mailto:matheusteodorogarcia@gmail.com",
     ),
     "lattes": Piece("Links", BUTTONS, {"label": Text("Lattes", 14)}),
+    "edit": Piece(
+        "Links",
+        {
+            "expand": Design(edit.expand, hides=("note",)),
+            "shine": Design(edit.shine, hides=("note",)),
+            "typing": Design(edit.typing),
+            "terminal": Design(edit.terminal),
+            "query": Design(edit.query),
+            "diff": Design(edit.diff),
+            "words": Design(edit.words, hides=("note",)),
+            **{name: Design(look.draw, hides=("note",)) for name, look in BUTTONS.items()},
+        },
+        {
+            "label": Text("Edit this README", 20),
+            "note": Text("Make this page yours", 50),
+        },
+        link=EDITOR_URL,
+    ),
     "now": Piece(
         "Content",
         {"cards": Design(now.draw)},
