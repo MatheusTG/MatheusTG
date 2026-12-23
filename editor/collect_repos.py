@@ -1,15 +1,17 @@
 """Updates the numbers of repos.json: STATS_TOKEN=... REPOS_TOKEN=... python collect_repos.py
 
 The ones that the owner adds in the editor get in the file too, and wait there to be chosen.
-The lines and the tests are still counted by hand.
+The lines and the test files are counted in the Git history of each one.
 """
 
 import json
 import os
+import subprocess
 from datetime import datetime, timedelta
 from pathlib import Path
 
 from collect import TIMEZONE, USER, fetch
+from count_code import count, is_mine
 
 REPOS_FILE = Path(__file__).with_name("repos.json")
 API = "https://api.github.com"
@@ -34,7 +36,7 @@ def my_days(commits):
     return sorted(
         datetime.fromisoformat(commit["commit"]["author"]["date"]).astimezone(TIMEZONE).date()
         for commit in commits
-        if len(commit["parents"]) < 2 and "matheus" in commit["commit"]["author"]["name"].lower()
+        if len(commit["parents"]) < 2 and is_mine(commit["commit"]["author"]["name"])
     )
 
 
@@ -49,7 +51,18 @@ def update(repo, token, today):
         "pull_requests": len(read_all(f"{repo['name']}/pulls?state=all", token)),
         "started": repo["started"] or days[0].isoformat(),
         "last_commit": days[-1].isoformat(),
+        **count_or_keep(repo, token),
     }
+
+
+def count_or_keep(repo, token):
+    """The last numbers stay when the history can't be downloaded."""
+    try:
+        return count(f"https://github.com/{USER}/{repo['name']}.git", token)
+    except subprocess.SubprocessError as error:
+        reason = " ".join((getattr(error, "stderr", None) or type(error).__name__).split())
+        warn(f"The code of {repo['name']} was not counted: {reason}")
+        return {}
 
 
 def warn(message):

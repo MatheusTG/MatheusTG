@@ -12,9 +12,10 @@ is on air and restarts the clock; when the time is up, the owner's version comes
 - `pieces.py`: the pieces, the designs of each one, the values it accepts and what each slot draws
 - `drawings/`: one file for each piece, and `svg.py` with what they share, like colors and fonts
 - `repos.json`: the repositories of the table. `collect_repos.py` updates the commits and the pull
-  requests every day, and brings the repositories that the owner added in the editor; the lines and
-  the tests are counted by hand. In the editor the owner also chooses which ones show, their order,
+  requests every day, and brings the repositories that the owner added in the editor. In the editor the owner also chooses which ones show, their order,
   status and descriptions, and a new one only shows up in the profile after being chosen there
+- `count_code.py`: counts, in the Git history, the lines of code that the owner added and the test
+  files; the history is downloaded in the GitHub Action and erased at the end
 - `stats.json`: the GitHub numbers, which `collect.py` updates every day in a GitHub Action
 - `api/slot.py`: the image of a slot, from 1 to 16, as in `/api/slot?n=1&theme=dark`;
   `&phone=1` asks for the narrow version

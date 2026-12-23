@@ -32,13 +32,13 @@ class Column:
 NAME = Column("Repository", 0, 208, "start")
 COLUMNS = {
     "status": Column("Status", 8, 68, "start"),
-    "language": Column("Language", 16, 88, "start"),
-    "commits": Column("Commits", 19, 53),
-    "recent_commits": Column("30 days", 14, 50),
+    "language": Column("Language", 12, 88, "start"),
+    "commits": Column("Commits", 10, 53),
+    "recent_commits": Column("30 days", 10, 50),
     "lines": Column("Lines", 12, 48),
-    "started": Column("Started", 14, 64),
-    "pull_requests": Column("PRs", 14, 28),
-    "tests": Column("Tests", 12, 34),
+    "started": Column("Started", 10, 64),
+    "pull_requests": Column("PRs", 11, 28),
+    "tests": Column("Test files", 12, 58),
     "last_commit": Column("Last commit", 8, 74),
 }
 
@@ -158,7 +158,7 @@ def card_facts(repo, columns, all_of_them):
         if "lines" in columns and repo["lines"]:
             facts.append((f"{lines(repo['lines'])} lines", "cyan"))
         if "tests" in columns and repo["tests"]:
-            facts.append((count(repo["tests"], "test"), "mute"))
+            facts.append((count(repo["tests"], "test file"), "mute"))
     if "last_commit" in columns:
         facts.append((month(repo["last_commit"]), "mute"))
     dots = [(" · ", "mute")] * len(facts)
