@@ -4,6 +4,7 @@ from xml.etree import ElementTree
 import pytest
 
 import pieces
+from drawings import now
 from drawings.svg import COLORS, EMPTY
 
 DESIGNS = [
@@ -58,3 +59,13 @@ def test_signature_without_a_name_and_for_days():
     assert pieces.render(items, 1, "dark") == pieces.render(items, 1, "dark", left=0) == EMPTY
     assert "last edited by a visitor" in pieces.render(items, 1, "dark", left=60)
     assert "3 days" in pieces.render(items, 1, "dark", left=3 * 86400)
+
+
+def test_curve_starts_wrong_and_learns_to_separate_the_groups():
+    def mistakes(weights):
+        above = sum(y > now.height_at(weights, x) for x, y in now.ABOVE)
+        return above + sum(y < now.height_at(weights, x) for x, y in now.BELOW)
+
+    first, *_, last = now.train()
+    assert mistakes(first) > 0
+    assert mistakes(last) == 0
