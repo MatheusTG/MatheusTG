@@ -3,7 +3,7 @@
 // and the server must be able to repeat a run to check its score.
 
 export const HEARTS = 5;
-const DT = 1 / 60;
+export const DT = 1 / 60;
 const TAU = 6.283185307179586;
 
 // `from` is the second when a kind starts to show up, `share` how many of the
@@ -23,6 +23,7 @@ export const KINDS = {
   loop: { r: 34, hp: 28, speed: 190, points: 600, isBoss: true, stages: 2 },
   lock: { r: 27, hp: 48, speed: 46, points: 400, isBoss: true, stages: 1 },
   fork: { r: 40, hp: 310, speed: 52, points: 1000, isBoss: true, stages: 3 },
+  legacy: { r: 54, hp: 420, speed: 34, points: 5000, isBoss: true, stages: 3 }, // only at the end of the campaign
 };
 
 // From the weakest to the strongest. Then they start again as a stronger version.
@@ -76,7 +77,7 @@ function power(base, times) {
   return result;
 }
 
-function sin(angle) {
+export function sin(angle) {
   let a = angle - Math.floor(angle / TAU) * TAU;
   if (a > TAU / 2) a -= TAU;
   if (a > TAU / 4) a = TAU / 2 - a;
@@ -84,8 +85,8 @@ function sin(angle) {
   const s = a * a;
   return a * (1 - (s / 6) * (1 - (s / 20) * (1 - (s / 42) * (1 - (s / 72) * (1 - s / 110)))));
 }
-const cos = (angle) => sin(angle + TAU / 4);
-const length = (x, y) => Math.sqrt(x * x + y * y);
+export const cos = (angle) => sin(angle + TAU / 4);
+export const length = (x, y) => Math.sqrt(x * x + y * y);
 
 function doubling(x) {
   const whole = Math.floor(x);
@@ -93,7 +94,7 @@ function doubling(x) {
   return power(2, whole) * (1 + part * (1 + (part / 2) * (1 + (part / 3) * (1 + (part / 4) * (1 + part / 5)))));
 }
 
-function random(run) {
+export function random(run) {
   run.dice = (run.dice + 0x6d2b79f5) >>> 0;
   let t = Math.imul(run.dice ^ (run.dice >>> 15), run.dice | 1);
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
@@ -108,7 +109,10 @@ const HEAD_START = 120; // seconds of difficulty that the run of Friday starts w
 const drawsFor = (run, purpose, number) => ({ dice: Math.imul(run.seed ^ Math.imul(number * 8 + purpose, 0x9e3779b1), 0x85ebca6b) >>> 0 });
 const ENEMY = 1, BOSS = 2, LEVEL = 3, CHEST = 4;
 
-/** `twist` is one of TWISTS, only in the challenge of the day. */
+/**
+ * `twist` is one of TWISTS, only in the challenge of the day. A stage of the campaign sets `plan`, with what is
+ * different there: who arrives, what the floor does and when it is won. See campaign.js.
+ */
 export function newRun(seed, twist = null) {
   const run = {
     seed, twist, dice: seed >>> 0, log: [], events: [],
@@ -121,6 +125,7 @@ export function newRun(seed, twist = null) {
     bosses: 0, calm: 0, bullets: [], zones: [], chests: [], replicas: [],
     supers: Object.fromEntries(Object.keys(SUPERS).map((id) => [id, 0])),
     untilBlast: 0, untilFirewall: 0, untilTurbo: 0, turbo: 0,
+    plan: null, won: false, drag: 1, picked: 0, hits: 0, kills: {},
     combos: Object.fromEntries(Object.keys(COMBOS).map((id) => [id, 0])), charge: 0,
   };
   if (twist === "fragile") {
@@ -133,9 +138,9 @@ export function newRun(seed, twist = null) {
 }
 
 /** How long the run seems to have lasted, for the enemies. */
-const difficulty = (run) => run.time + (run.twist === "friday" ? HEAD_START : 0);
+const difficulty = (run) => run.plan ? run.plan.difficulty(run) : run.time + (run.twist === "friday" ? HEAD_START : 0);
 
-const superChoices = (run) => pickThree(drawsFor(run, CHEST, run.opened++), Object.keys(SUPERS).filter((id) =>
+export const superChoices = (run) => pickThree(drawsFor(run, CHEST, run.opened++), Object.keys(SUPERS).filter((id) =>
   run.supers[id] < SUPERS[id].max && !(id === "backup" && run.twist === "fragile")));
 
 // Enemies double their health every 75 seconds after the third minute, so every run ends.
@@ -161,9 +166,9 @@ export function addEnemy(run, kind, x, y) {
   return enemy;
 }
 
-function addFarAway(run, kind, distance, draws) {
+export function addFarAway(run, kind, distance, draws) {
   const angle = random(draws) * TAU;
-  addEnemy(run, kind, run.x + cos(angle) * distance, run.y + sin(angle) * distance);
+  return addEnemy(run, kind, run.x + cos(angle) * distance, run.y + sin(angle) * distance);
 }
 
 /** Pretends to be a clean cell until something gets close or hits it. */
@@ -177,7 +182,7 @@ function wake(run, enemy) {
 
 const isClosed = (enemy) => Boolean(enemy.pair && enemy.pair.alive === 2 && enemy.pair.open !== enemy.side);
 
-function damage(run, enemy, amount = 1 + run.upgrades.dmg) {
+export function damage(run, enemy, amount = 1 + run.upgrades.dmg) {
   if (enemy.dead) return;
   if (isClosed(enemy)) {
     run.events.push({ type: "blocked", x: enemy.x, y: enemy.y });
@@ -195,6 +200,7 @@ function damage(run, enemy, amount = 1 + run.upgrades.dmg) {
   }
   enemy.dead = true;
   run.cleaned++;
+  run.kills[enemy.kind] = (run.kills[enemy.kind] ?? 0) + 1;
   const near = run.combos.truncate ? run.enemies.filter((other) => !other.dead && !isClosed(other) && length(other.x - enemy.x, other.y - enemy.y) < 80 + other.r) : [];
   const { points: base, grown = base } = KINDS[enemy.kind];
   const points = Math.round(base + (grown - base) * (enemy.growth ?? 0)) * (enemy.lap ?? 1) * (run.twist === "outliers" && enemy.kind === "out" ? 2 : 1);
@@ -205,7 +211,7 @@ function damage(run, enemy, amount = 1 + run.upgrades.dmg) {
   for (let i = 2 * (enemy.loot ?? 0); i > 0; i--) addCell(run, enemy.x + random(run) * 70 - 35, enemy.y + random(run) * 70 - 35);
   if (enemy.pair) enemy.pair.alive--;
   if (KINDS[enemy.kind].isBoss) {
-    if (!enemy.pair?.alive) run.chests.push({ x: enemy.x, y: enemy.y });
+    if (!enemy.pair?.alive && !run.plan) run.chests.push({ x: enemy.x, y: enemy.y });
     for (let i = 0; i < 12; i++) addCell(run, enemy.x + random(run) * 80 - 40, enemy.y + random(run) * 80 - 40);
   } else if (enemy.kind !== "mini") {
     addCell(run, enemy.x, enemy.y);
@@ -250,7 +256,7 @@ function getAngrier(run, enemy, before) {
   enemy.hp = limit;
   enemy.anger++;
   enemy.guard = GUARD;
-  const [kind, count] = { boss: ["null", 6], loop: ["out", 2], lock: ["dup", 2], fork: ["mini", [0, 2, 4, 8][enemy.anger]] }[enemy.kind];
+  const [kind, count] = { boss: ["null", 6], loop: ["out", 2], lock: ["dup", 2], fork: ["mini", [0, 2, 4, 8][enemy.anger]], legacy: ["code", 3] }[enemy.kind];
   const total = count + 2 * (enemy.lap - 1);
   for (let i = 0; i < total; i++) {
     const angle = (i * TAU) / total;
@@ -261,13 +267,13 @@ function getAngrier(run, enemy, before) {
 }
 
 /** How much faster a boss attacks. */
-const fury = (enemy) => 1 + 0.2 * enemy.anger + 0.2 * Math.min(3, enemy.lap - 1);
+export const fury = (enemy) => 1 + 0.2 * enemy.anger + 0.2 * Math.min(3, enemy.lap - 1);
 
-const addCell = (run, x, y) => run.cells.push({ x, y, pulled: false });
+export const addCell = (run, x, y) => run.cells.push({ x, y, pulled: false });
 
 // One sixtieth of a second. moveX and moveY are whole numbers from -16 to 16.
 export function step(run, moveX, moveY) {
-  if (run.over || run.choices) return;
+  if (run.over || run.won || run.choices) return;
   const last = run.log.at(-1);
   if (last?.length === 3 && last[1] === moveX && last[2] === moveY) last[0]++;
   else run.log.push([1, moveX, moveY]);
@@ -275,6 +281,8 @@ export function step(run, moveX, moveY) {
   run.time = run.ticks * DT;
 
   walk(run, moveX / 16, moveY / 16);
+  run.plan?.before(run);
+  if (run.over) return;
   run.trail.push({ x: run.x, y: run.y });
   if (run.trail.length > BEHIND) run.trail.shift();
   callEnemies(run);
@@ -288,6 +296,8 @@ export function step(run, moveX, moveY) {
   run.enemies = run.enemies.filter((enemy) => !enemy.dead);
   collect(run);
   openChests(run);
+  run.plan?.after(run);
+  if (run.over || run.won) return;
   if (run.xp >= run.need && !run.choices) levelUp(run);
 }
 
@@ -296,13 +306,17 @@ function walk(run, x, y) {
   run.moving = size > 0.1;
   run.safe -= DT;
   if (!run.moving) return;
-  const speed = (150 * (run.twist === "slow" ? 0.75 : 1) * pace(run.upgrades.speed) * Math.min(1, size)) / size;
+  const speed = (150 * (run.twist === "slow" ? 0.75 : 1) * run.drag * pace(run.upgrades.speed) * Math.min(1, size)) / size;
   run.x += x * speed * DT;
   run.y += y * speed * DT;
   if (Math.abs(x) > 0.1) run.face = x > 0 ? 1 : -1;
 }
 
 function callEnemies(run) {
+  if (run.plan) {
+    run.plan.call(run);
+    return;
+  }
   run.untilEnemy -= DT;
   if (run.untilEnemy <= 0) {
     const time = difficulty(run);
@@ -331,8 +345,7 @@ function callEnemies(run) {
   run.calm -= DT;
 }
 
-function callBoss(run) {
-  const kind = BOSSES[run.bosses % BOSSES.length];
+export function callBoss(run, kind = BOSSES[run.bosses % BOSSES.length]) {
   const lap = Math.floor(run.bosses / BOSSES.length) + 1;
   run.bosses++;
   const angle = random(drawsFor(run, BOSS, run.bosses)) * TAU;
@@ -343,7 +356,7 @@ function callBoss(run) {
     const pair = { x, y, angle, open: 1, untilSwap: 3, alive: 2, tick: 0 };
     parts.forEach((part, i) => Object.assign(part, { pair, side: i ? 1 : -1 }));
   }
-  const hp = bossHealth(run, kind, lap);
+  const hp = Math.ceil(bossHealth(run, kind, lap) * (run.plan?.bossHealth ?? 1));
   for (const part of parts) Object.assign(part, { lap, hp, full: hp, anger: 0, guard: 0, wait: 2, angle: angle + TAU / 2, turn: 0 });
   run.events.push({ type: "warning", kind, lap });
 }
@@ -363,7 +376,7 @@ function moveTable(run, enemy) {
   enemy.y += enemy.dy * speed * DT;
 }
 
-function fire(run, enemy, count, spread) {
+export function fire(run, enemy, count, spread) {
   const tx = run.x - enemy.x, ty = run.y - enemy.y, far = length(tx, ty) || 1;
   for (let i = 0; i < count; i++) {
     const turn = spread ? (i - (count - 1) / 2) * spread : (i * TAU) / count;
@@ -437,7 +450,7 @@ function moveFork(run, enemy) {
 const BOSS_MOVES = { boss: moveTable, loop: moveLoop, lock: moveLock, fork: moveFork };
 
 /** Takes a heart, unless something protects the robot. */
-function hurt(run) {
+export function hurt(run) {
   if (run.safe > 0 || run.over) return;
   run.safe = 1.2;
   if (run.supers.firewall && run.untilFirewall <= 0) {
@@ -446,6 +459,7 @@ function hurt(run) {
     return;
   }
   run.hearts--;
+  run.hits++;
   run.events.push({ type: "hurt", x: run.x, y: run.y });
   if (run.hearts > 0) return;
   if (run.supers.backup) {
@@ -458,7 +472,7 @@ function hurt(run) {
 }
 
 /** Wipes out what is near, or only hurts it when there is an `amount`. */
-function blast(run, radius, amount = 0) {
+export function blast(run, radius, amount = 0) {
   run.events.push({ type: "wave", x: run.x, y: run.y, radius });
   run.bullets = run.bullets.filter((bullet) => length(bullet.x - run.x, bullet.y - run.y) > radius);
   for (const enemy of [...run.enemies]) {
@@ -556,8 +570,10 @@ function moveCache(run, enemy) {
   enemy.y += (dy / distance) * enemy.speed * DT;
 }
 
+/** Usually after the robot, or after its `prey` in some stages of the campaign. */
 function chase(run, enemy, speed) {
-  const dx = run.x - enemy.x, dy = run.y - enemy.y, distance = length(dx, dy) || 1;
+  const { x, y } = enemy.prey ?? run;
+  const dx = x - enemy.x, dy = y - enemy.y, distance = length(dx, dy) || 1;
   enemy.x += (dx / distance) * speed * DT;
   enemy.y += (dy / distance) * speed * DT;
 }
@@ -646,8 +662,9 @@ function moveEnemies(run) {
     enemy.flash -= DT;
     enemy.shielded -= DT;
     if (enemy.guard > 0) enemy.guard -= DT;
-    if (BOSS_MOVES[enemy.kind]) {
-      BOSS_MOVES[enemy.kind](run, enemy);
+    const moveBoss = BOSS_MOVES[enemy.kind] ?? (KINDS[enemy.kind].isBoss && run.plan?.moveBoss);
+    if (moveBoss) {
+      moveBoss(run, enemy);
       if (distance < enemy.r + 11) hurt(run);
       if (run.over) return;
       continue;
@@ -661,8 +678,9 @@ function moveEnemies(run) {
     if (LATE_MOVES[enemy.kind]) LATE_MOVES[enemy.kind](run, enemy);
     else {
       if (enemy.kind !== "out" || enemy.dash >= 0) {
-        enemy.dx = dx / distance;
-        enemy.dy = dy / distance;
+        const { x, y } = enemy.prey ?? run, far = length(x - enemy.x, y - enemy.y) || 1;
+        enemy.dx = (x - enemy.x) / far;
+        enemy.dy = (y - enemy.y) / far;
       }
       enemy.x += enemy.dx * speed * DT;
       enemy.y += enemy.dy * speed * DT;
@@ -777,6 +795,7 @@ function collect(run) {
     if (distance < 14) {
       cell.taken = true;
       run.xp++;
+      run.picked++;
       run.charge += run.combos.vacuum;
       run.score += 2;
       run.events.push({ type: "cell" });
@@ -793,7 +812,7 @@ const readyCombos = (run) => Object.keys(COMBOS).filter((id) => !run.combos[id] 
 function levelUp(run) {
   run.xp -= run.need;
   run.level++;
-  run.need = 3 + Math.floor(run.level * 1.7);
+  run.need = run.plan ? 1 + run.level : 3 + Math.floor(run.level * 1.7); // stages are short
   run.events.push({ type: "level", x: run.x, y: run.y });
   const open = Object.keys(UPGRADES).filter((id) => run.upgrades[id] < UPGRADES[id].max);
   if (run.hearts < HEARTS - 1) open.push("heal");
@@ -815,9 +834,8 @@ export function choose(run, index) {
   return true;
 }
 
-// Plays a recorded run again; this is what the server will use to check a score.
-export function replay(seed, log, twist) {
-  const run = newRun(seed, twist);
+// Plays a recorded run again, from the start or from `run`, a stage of the campaign that has just begun.
+export function replay(seed, log, twist, run = newRun(seed, twist)) {
   for (const [first, x, y] of log) {
     if (x === undefined) choose(run, first);
     else for (let i = 0; i < first && !run.over; i++) step(run, x, y);

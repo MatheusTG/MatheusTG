@@ -4,7 +4,7 @@ const KEYS = {
   KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0],
 };
 
-export function createControls(canvas, { pause, full, pick, mute }) {
+export function createControls(canvas, { pause, full, pick, mute, turn }) {
   const held = new Set();
   let stick = null;
 
@@ -13,6 +13,7 @@ export function createControls(canvas, { pause, full, pick, mute }) {
     if (KEYS[event.code]) {
       event.preventDefault();
       held.add(event.code);
+      if (!event.repeat) turn(...KEYS[event.code]);
     } else if (event.repeat) return;
     else if (event.code === "KeyP" || event.code === "Escape") pause();
     else if (event.code === "KeyF") full();

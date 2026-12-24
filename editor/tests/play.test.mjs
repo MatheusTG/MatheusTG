@@ -130,7 +130,7 @@ test("both languages have the same texts", () => {
 
 test("the guide shows everything in the game, in each language and at each level", () => {
   const { basics, enemies, bosses, upgrades, combos, supers } = ENTRIES;
-  assert.deepEqual([...enemies, ...bosses, "mini"].sort(), Object.keys(KINDS).sort());
+  assert.deepEqual([...enemies, ...bosses, "mini", "legacy"].sort(), Object.keys(KINDS).sort());
   assert.deepEqual([...upgrades, ...supers].sort(), [...Object.keys(UPGRADES), ...Object.keys(SUPERS), "heal"].sort());
   assert.deepEqual(combos, Object.keys(COMBOS));
   assert.ok(basics.length);

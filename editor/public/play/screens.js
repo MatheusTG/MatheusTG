@@ -76,10 +76,10 @@ export const challenge = (twist, left) => `${back()}<p class="tip"><b>${t.daily}
 
 const countdown = (left) => t.nextDaily(Math.floor(left / 3600), Math.floor((left % 3600) / 60));
 
-/** `twist` is the rule of today, or nothing where there is no ranking. */
-export const title = (best, twist) => `<h1>Data Keeper</h1>
+/** `campaign` is how far the player is in it, and `twist` the rule of today, or nothing where there is no ranking. */
+export const title = (best, campaign, twist) => `<h1>Data Keeper</h1>
   <p>${t.slogan}</p>
-  <div class="row"><button type="button" class="main" data-do="play">${t.play}</button><button type="button" data-do="full">${t.playFull}</button></div>
+  <div class="row"><button type="button" class="main" data-do="map">${t.campaign.title}<small>${campaign}</small></button><button type="button" data-do="play">${t.campaign.endless}</button></div>
   <p>${t.help}</p>
   ${best ? `<p><b>${t.yourBest(best)}</b></p>` : ""}
   <div class="menu"><button type="button" data-do="daily"${twist ? "" : " hidden"}>${icon("daily")}<span>${t.daily}<small>${twist ? t.twists[twist][0] : ""}</small></span></button><button type="button" data-do="scores">${icon("scores")}${t.scores}</button><button type="button" data-do="guide">${icon("guide")}${t.guide}</button>
@@ -178,7 +178,7 @@ const card = (i, id, name, text, now, look = "") => `<button type="button" class
   <span><b>${name}</b><small>${text}</small><span class="now">${now}</span></span></button>`;
 
 export const paused = (run, wanted) => `<h2>${t.paused}</h2>
-  <div class="row"><button type="button" class="main" data-do="continue">${t.resume}</button><button type="button" data-do="play">${t.restart}</button><button type="button" data-do="guide">${t.guide}</button><button type="button" data-do="title">${t.menu}</button></div>
+  <div class="row"><button type="button" class="main" data-do="continue">${t.resume}</button><button type="button" data-do="play">${t.restart}</button><button type="button" data-do="guide">${t.guide}</button><button type="button" data-do="${run.plan ? "map" : "title"}">${run.plan ? t.campaign.map : t.menu}</button></div>
   <div class="row">${sounds(wanted)}</div>${levels(run)}`;
 
 export const over = (run, best, isRecord) => `<h2>${isRecord ? t.record : t.over}</h2>

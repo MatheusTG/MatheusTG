@@ -1,17 +1,21 @@
 // Draws a run on the canvas. It only reads the run, apart from taking its events.
+import { target } from "./campaign.js";
+import { SKINS } from "./progress.js";
 import { CHARGE, HEARTS, KINDS, chains, isHidden, shields } from "./rules.js";
+import { drawFloor, drawLegacy, drawOver, drawUnder } from "./scenery.js";
+import { CORAL, INK, MINT, YELLOW, box, dot, eyes, shadow } from "./shapes.js";
 import { bossName, t } from "./texts.js";
 
-const INK = "#1c0810", MINT = "#7ff0e2", CORAL = "#ff6b57", YELLOW = "#ffd84d";
-const VALUES = ["id", "42", "true", "Ana", "3.14", "2026", "SP", "ok"];
-const SPARKS = { null: "#d8324a", dup: "#ef7cc0", mini: "#ef7cc0", out: YELLOW, cache: "#c9a26b", code: "#4fc38a", hop: "#4fc38a", leak: "#5b8def", thief: "#f29b38", mimic: "#e5533d", reveal: CORAL, zero: YELLOW, boss: CORAL, hurt: "#fff", level: MINT,
+const SPARKS = { null: "#d8324a", dup: "#ef7cc0", mini: "#ef7cc0", out: YELLOW, cache: "#c9a26b", code: "#4fc38a", hop: "#4fc38a", leak: "#5b8def", thief: "#f29b38", mimic: "#e5533d", reveal: CORAL, zero: YELLOW, legacy: "#6dff8f", node: MINT, serverhit: CORAL, thrown: CORAL, crash: CORAL, boss: CORAL, hurt: "#fff", level: MINT,
   loop: "#4fc3f7", lock: YELLOW, fork: CORAL, explosion: YELLOW, angry: CORAL, chest: YELLOW, revive: MINT, absorbed: MINT, turbo: YELLOW };
-const BIG = ["zero", "boss", "loop", "lock", "fork", "angry", "level", "chest", "revive"];
+const PARTY = [MINT, CORAL, YELLOW, "#fff", "#a48bff", "#ef7cc0"];
+const BIG = ["legacy", "node", "crash", "zero", "boss", "loop", "lock", "fork", "angry", "level", "chest", "revive"];
 const FONT = '"Space Grotesk", system-ui, sans-serif';
 
 export function createField(canvas) {
   const x = canvas.getContext("2d");
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  let look = SKINS[0];
   let sparks = [], rings = [], links = [], shake = 0, warning = 0, warningText = "";
 
   /** Every screen sees the same area, so a bigger one is no advantage. */
@@ -24,14 +28,23 @@ export function createField(canvas) {
     return { ratio, width, height, zoom };
   }
 
-  function take(events) {
+  function take({ events, plan }) {
     for (const { type, x: ex, y: ey, kind, lap, points, radius, to } of events) {
       if (type === "warning") [warning, warningText] = [2.4, t.incoming(bossName(kind, lap))];
       if (type === "rare") [warning, warningText] = [2.4, t.incoming(t.enemies[kind][0])];
       if (radius) rings.push({ x: ex, y: ey, radius, left: 0.4, color: type === "wave" ? MINT : YELLOW });
       if (to) links.push({ x: ex, y: ey, to, left: 0.18 });
       if (type === "explosion") shake = Math.max(shake, 4);
-      if (type === "angry") shake = 9;
+      if (type === "angry" || type === "thrown") shake = 9;
+      if (type === "crash") shake = 16;
+      if (type === "node") rings.push({ x: ex, y: ey, radius: 240, left: 0.4, color: MINT });
+      if (type === "won") {
+        rings.push({ x: ex, y: ey, radius: 420, left: 0.4, color: MINT });
+        for (let i = 0; i < 130; i++) {
+          const angle = Math.random() * 7, speed = 60 + Math.random() * 380;
+          sparks.push({ x: ex, y: ey - 10, dx: Math.cos(angle) * speed, dy: Math.sin(angle) * speed, left: 0.8 + Math.random() * 0.9, color: PARTY[i % 6] });
+        }
+      }
       if (!SPARKS[type]) continue;
       if (type === "hurt") shake = 9;
       if (KINDS[type]?.isBoss) shake = 12;
@@ -39,7 +52,7 @@ export function createField(canvas) {
         const angle = Math.random() * 7, speed = 50 + Math.random() * 140;
         sparks.push({ x: ex, y: ey, dx: Math.cos(angle) * speed, dy: Math.sin(angle) * speed, left: 0.5, color: SPARKS[type] });
       }
-      if (KINDS[type]) sparks.push({ x: ex, y: ey - 14, dx: 0, dy: -40, left: 0.6, color: "#fff", text: `+${points}` });
+      if (KINDS[type] && points && !plan) sparks.push({ x: ex, y: ey - 14, dx: 0, dy: -40, left: 0.6, color: "#fff", text: `+${points}` });
     }
     events.length = 0;
     sparks = sparks.slice(-220);
@@ -100,7 +113,7 @@ export function createField(canvas) {
   function draw(run, passed, { stick, hud, isTitle, view, hearts }) {
     const { ratio, width, height, zoom } = fit(view);
     const viewWidth = width / zoom, viewHeight = height / zoom;
-    take(run.events);
+    take(run);
     shake = Math.max(0, shake - passed * 30);
     const tremor = calm.matches ? 0 : shake;
     const left = run.x - viewWidth / 2 - Math.sin(run.time * 90) * tremor;
@@ -108,7 +121,9 @@ export function createField(canvas) {
     const top = run.y - viewHeight * (isTitle ? 0.24 : 0.5) - Math.cos(run.time * 70) * tremor;
 
     x.setTransform(ratio * zoom, 0, 0, ratio * zoom, -left * ratio * zoom, -top * ratio * zoom);
-    drawFloor(x, left, top, viewWidth, viewHeight);
+    drawFloor(x, run.finale ? "production" : run.plan?.stage.theme ?? "endless", left, top, viewWidth, viewHeight);
+    if (run.finale) drawCured(x, run, left, top, viewWidth, viewHeight);
+    if (run.plan) drawUnder(x, run, left, top, viewWidth, viewHeight);
     for (const zone of run.zones) drawZone(x, zone);
     for (const cell of run.cells) drawCell(x, cell, run.time);
     for (const chest of run.chests) drawChest(x, chest, run.time);
@@ -117,12 +132,13 @@ export function createField(canvas) {
     for (const shot of run.shots) drawShot(x, shot);
     x.lineWidth = 2;
     for (const shield of shields(run)) box(x, shield.x - 9, shield.y - 9, 18, 18, 5, MINT, "#0b3b40");
-    for (const { x: rx, y: ry } of run.replicas) drawRobot(x, { ...run, x: rx, y: ry, safe: 0 }, "#bff7ef", 0.72);
+    for (const { x: rx, y: ry } of run.replicas) drawRobot(x, { ...run, x: rx, y: ry, safe: 0 }, { ...look, body: "#bff7ef" }, 0.72);
     if (run.combos.vacuum) drawCharge(x, run);
     if (run.turbo > 0) drawGlow(x, run);
-    drawRobot(x, run);
+    drawRobot(x, run, look);
     if (run.supers.firewall && run.untilFirewall <= 0) drawBubble(x, run);
     for (const bullet of run.bullets) drawBullet(x, bullet);
+    if (run.plan) drawOver(x, run, left, top, viewWidth, viewHeight);
     drawLinks(passed);
     drawRings(passed);
     drawSparks(passed);
@@ -131,6 +147,8 @@ export function createField(canvas) {
     if (hud) {
       drawHud(x, run, width, height);
       for (const chest of run.chests) drawArrow(x, (chest.x - left) * zoom, (chest.y - top) * zoom, width, height);
+      const place = run.plan && target(run);
+      if (place) drawArrow(x, (place.x - left) * zoom, (place.y - top) * zoom, width, height, MINT);
     }
     if (hearts) drawHearts(x, run);
     if (warning > 0) {
@@ -144,63 +162,7 @@ export function createField(canvas) {
     }
     if (stick) drawStick(x, stick);
   }
-  return { draw };
-}
-
-function box(x, left, top, width, height, radius, fill, line) {
-  x.beginPath();
-  x.roundRect(left, top, width, height, radius);
-  x.fillStyle = fill;
-  x.fill();
-  if (line) { x.strokeStyle = line; x.stroke(); }
-}
-
-function dot(x, cx, cy, radius, fill) {
-  x.beginPath();
-  x.arc(cx, cy, radius, 0, 7);
-  x.fillStyle = fill;
-  x.fill();
-}
-
-function shadow(x, y, width, height) {
-  x.fillStyle = "#00000050";
-  x.beginPath();
-  x.ellipse(0, y, width, height, 0, 0, 7);
-  x.fill();
-}
-
-function eyes(x, y, size, apart, middle = 0) {
-  for (const side of [-1, 1]) {
-    dot(x, middle + side * apart, y, size, "#fff");
-    dot(x, middle + side * apart, y + size * 0.2, size * 0.5, INK);
-  }
-}
-
-/** An endless table, with a few values that are always in the same cells. */
-function drawFloor(x, left, top, width, height) {
-  const w = 96, h = 48;
-  x.fillStyle = "#123f45";
-  x.fillRect(left - 1, top - 1, width + 2, height + 2);
-  x.font = "500 13px monospace";
-  x.textAlign = "left";
-  x.textBaseline = "middle";
-  for (let row = Math.floor(top / h); row * h < top + height; row++) {
-    if (row % 2 === 0) {
-      x.fillStyle = "#ffffff08";
-      x.fillRect(left, row * h, width, h);
-    }
-    x.fillStyle = "#ffffff1c";
-    for (let column = Math.floor(left / w); column * w < left + width; column++) {
-      const mix = Math.imul((column * 73856093) ^ (row * 19349663), 2654435761) >>> 8;
-      if (mix % 3 === 0) x.fillText(VALUES[mix % 8], column * w + 10, row * h + h / 2);
-    }
-  }
-  x.strokeStyle = "#ffffff14";
-  x.lineWidth = 1;
-  x.beginPath();
-  for (let i = Math.ceil(left / w); i * w < left + width; i++) { x.moveTo(i * w, top); x.lineTo(i * w, top + height); }
-  for (let i = Math.ceil(top / h); i * h < top + height; i++) { x.moveTo(left, i * h); x.lineTo(left + width, i * h); }
-  x.stroke();
+  return { draw, wear(skin) { look = skin; } };
 }
 
 function drawCell(x, cell, time) {
@@ -305,7 +267,7 @@ function drawBubble(x, run) {
 }
 
 /** Points to a chest that is out of sight. */
-function drawArrow(x, cx, cy, width, height) {
+function drawArrow(x, cx, cy, width, height, color = YELLOW) {
   if (cx > 0 && cx < width && cy > 0 && cy < height) return;
   x.save();
   x.translate(Math.max(34, Math.min(width - 34, cx)), Math.max(90, Math.min(height - 150, cy)));
@@ -316,7 +278,7 @@ function drawArrow(x, cx, cy, width, height) {
   x.lineTo(-4, 0);
   x.lineTo(-10, 14);
   x.closePath();
-  x.fillStyle = YELLOW;
+  x.fillStyle = color;
   x.fill();
   x.lineWidth = 2;
   x.strokeStyle = INK;
@@ -324,7 +286,25 @@ function drawArrow(x, cx, cy, width, height) {
   x.restore();
 }
 
-function drawRobot(x, run, body = "#fff", size = 1) {
+/** At the end of the campaign, the clean floor grows from the robot. */
+function drawCured(x, run, left, top, width, height) {
+  const radius = run.finale * 170;
+  x.save();
+  x.beginPath();
+  x.arc(run.x, run.y, radius, 0, 7);
+  x.clip();
+  drawFloor(x, "clean", left, top, width, height);
+  x.restore();
+  x.beginPath();
+  x.arc(run.x, run.y, radius, 0, 7);
+  x.lineWidth = 10;
+  x.strokeStyle = MINT;
+  x.stroke();
+}
+
+/** `look` is one of the SKINS; the one without a body goes through all the colors. */
+export function drawRobot(x, run, look = SKINS[0], size = 1) {
+  const body = look.body ?? `hsl(${(run.time * 90) % 360} 90% 70%)`;
   const stride = run.moving ? Math.sin(run.time * 16) : 0;
   x.save();
   x.translate(run.x, run.y);
@@ -347,8 +327,8 @@ function drawRobot(x, run, body = "#fff", size = 1) {
   box(x, -12, -2, 24, 16, 5, body, INK);
   box(x, -5, 3, 10, 6, 2, "#0f8a86");
   box(x, -15, -23, 30, 22, 8, body, INK);
-  box(x, -10, -18, 23, 12, 5, "#0b3b40");
-  x.fillStyle = MINT;
+  box(x, -10, -18, 23, 12, 5, look.visor);
+  x.fillStyle = look.eyes;
   x.fillRect(-3, -15, 4, 6);
   x.fillRect(6, -15, 4, 6);
   x.beginPath();
@@ -356,7 +336,7 @@ function drawRobot(x, run, body = "#fff", size = 1) {
   x.lineTo(-2, -31);
   x.strokeStyle = INK;
   x.stroke();
-  dot(x, -2, -32, 3.5, CORAL);
+  dot(x, -2, -32, 3.5, look.tip);
   x.stroke();
   x.restore();
 }
@@ -578,6 +558,7 @@ const DRAWINGS = {
     x.font = "700 17px monospace";
     x.fillText("fork()", 0, 21);
   },
+  legacy: drawLegacy,
 };
 
 function drawEnemy(x, enemy, time) {
@@ -605,7 +586,7 @@ function drawEnemy(x, enemy, time) {
   x.restore();
 }
 
-const PORTRAIT = { null: 23, dup: 23, out: 23, cache: 25, code: 23, leak: 23, thief: 26, mimic: 22, zero: 28, boss: 50, loop: 50, lock: 42, fork: 58 };
+const PORTRAIT = { null: 23, dup: 23, out: 23, cache: 25, code: 23, leak: 23, thief: 26, mimic: 22, zero: 28, boss: 50, loop: 50, lock: 42, fork: 58, legacy: 84 };
 
 /** An enemy standing still, to fill a small square canvas. */
 export function drawPortrait(canvas, kind) {

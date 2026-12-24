@@ -1,6 +1,9 @@
 import { createField, drawPortrait } from "./draw.js";
 import { ENTRIES, createDemo, maxOf } from "./guide.js";
 import { COMBOS, KINDS, TWISTS, autopilot, choose, newRun, replay, step } from "./rules.js";
+import { STAGES, WORLDS, newStage, progress as partOf } from "./campaign.js";
+import * as map from "./map.js";
+import * as journey from "./progress.js";
 import { SIGN_IN, createRanking, isWorthSending } from "./ranking.js";
 import * as scores from "./scores.js";
 import * as screens from "./screens.js";
@@ -11,7 +14,7 @@ import { bossName, language, speak, t } from "./texts.js";
 const $ = (id) => document.getElementById(id);
 const panel = $("panel");
 const field = createField($("field"));
-const controls = createControls($("field"), { pause: pauseOrGoBack, full: toggleFull, pick, mute: toggleSound });
+const controls = createControls($("field"), { pause: pauseOrGoBack, full: toggleFull, pick, mute: toggleSound, turn: turnMap });
 const sound = createSound();
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
@@ -19,7 +22,7 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const storage = (() => { try { return localStorage; } catch { return null; } })();
 
 let run = opening();
-let state = "title"; // title, playing, choosing, paused, over, guide, scores, daily
+let state = "title"; // title, playing, choosing, paused, over, guide, scores, daily, map, cleared, failed, ending
 let from = "title"; // the screen that opened the guide, the scores or the challenge
 let shownAt = 0;
 let shownBuild = "";
@@ -35,6 +38,12 @@ let ticket = null; // of this run
 let isDaily = false; // whether this run is the challenge of the day
 let entry = null; // what goes to the ranking when this run ends
 let status = "none"; // how sending it is going
+let campaign = journey.read(storage);
+let trip = null; // the stage of the campaign being played, as { id, isHard }
+let place = { id: journey.nextStage(campaign, false), isHard: false }; // the one chosen on the map
+let drawMap = null;
+let wonFor = 0; // seconds since the stage was won
+let sayUntil = 0;
 
 function savedLanguage() {
   try { return storage.getItem("data-keeper-language"); } catch { return null; }
@@ -69,8 +78,11 @@ function show(next, html = "") {
 }
 
 function start() {
+  trip = null;
   ticket = isDaily ? ranking.daily : ranking.takeTicket();
   const twist = isDaily ? TWISTS[ticket.twist] : null;
+  say("");
+  $("goal").hidden = true;
   $("mode").textContent = isDaily ? t.twists[twist][0] : "";
   run = newRun(ticket?.seed ?? crypto.getRandomValues(new Uint32Array(1))[0], twist);
   entry = null;
@@ -98,6 +110,106 @@ async function startDaily() {
   start();
 }
 
+// ---------- the campaign
+
+const wear = () => field.wear(journey.SKINS.find(({ id }) => id === campaign.skin));
+
+function showMap(changes = {}) {
+  const from = place.id;
+  place = { ...place, ...changes };
+  trip = null;
+  const { scrollTop } = panel, isSame = state === "map";
+  show("map", map.mapScreen(campaign, place));
+  if (isSame) panel.scrollTop = scrollTop;
+  map.paintPanel(panel);
+  drawMap = map.createMap($("map"), { from, id: place.id, skin: journey.SKINS.find(({ id }) => id === campaign.skin), isStill: calm.matches });
+}
+
+/** Goes through the stages of the map with the arrows. */
+function turnMap(x) {
+  if (state !== "map" || !x) return;
+  const next = STAGES[STAGES.findIndex(({ id }) => id === place.id) + x];
+  if (!next) return;
+  showMap({ id: next.id });
+  panel.querySelector("[data-do=stage]").focus({ preventScroll: true });
+}
+
+function startStage({ id, isHard }) {
+  if (!journey.isOpen(campaign, id, isHard)) return;
+  isDaily = false;
+  ticket = null;
+  entry = null;
+  trip = { id, isHard };
+  place = trip;
+  run = newStage(id, crypto.getRandomValues(new Uint32Array(1))[0], isHard);
+  readyStage();
+  show("playing");
+  sound.start(run.plan.stage.theme);
+}
+
+/** What the field shows around a stage, new or brought back. */
+function readyStage() {
+  const { stage } = run.plan;
+  rest = 0;
+  wonFor = 0;
+  shownBuild = "";
+  $("mode").textContent = t.campaign.short[stage.goal.type];
+  $("goal").hidden = false;
+  say(`${map.goalText(stage)}|${t.campaign.stages[stage.id][1]}`);
+}
+
+/** A short message over the field; what comes after the bar is its second line. */
+function say(text) {
+  const [first, second = ""] = text.split("|");
+  $("say").replaceChildren(...[first && Object.assign(document.createElement("b"), { textContent: first }), second && Object.assign(document.createElement("span"), { textContent: second })].filter(Boolean));
+  sayUntil = (run.plan ? run.time : 0) + 6;
+}
+
+function endStage() {
+  const result = journey.record(campaign, run);
+  campaign = result.progress;
+  journey.save(storage, campaign);
+  sound.stop();
+  if (run.won) {
+    show("cleared", map.cleared(run, result));
+    result.stars.filter(Boolean).forEach((_, i) => setTimeout(() => { if (state === "cleared") sound.effect("star"); }, 250 + i * 320));
+  } else {
+    show("failed", map.failed(run));
+    sound.effect("over");
+  }
+  map.paintPanel(panel);
+  panel.querySelector(".main").focus({ preventScroll: true });
+}
+
+const PARADE = ["null", "dup", "out", "cache", "code", "leak", "thief", "mimic", "zero", "boss", "loop", "lock", "fork"];
+
+/** The robot walks over the floor that becomes clean, followed by everyone it met. */
+function showEnding() {
+  trip = null;
+  run = newRun(1);
+  Object.assign(run, { finale: 0.01, moving: true });
+  run.enemies = PARADE.map((kind, id) => ({ kind, id, x: 0, y: 0, r: KINDS[kind].r, hp: 1, full: 1, flash: 0, dash: 1, awake: true, anger: 0, guard: 0, wait: 0, loot: 0, pair: { alive: 1 } }));
+  moveParade(0);
+  show("ending", map.ending(campaign));
+  sound.start("sheet");
+  sound.muffle(false);
+}
+
+function moveParade(passed) {
+  const seconds = Math.floor(run.finale / 1.7);
+  run.finale += passed;
+  run.time += passed;
+  run.x += 80 * passed;
+  let far = 40;
+  for (const enemy of run.enemies) {
+    far += enemy.r * 2 + 14;
+    enemy.x = run.x - far;
+    enemy.y = run.y + 12 - enemy.r * 0.6 - Math.abs(Math.sin(run.time * 5 + enemy.id)) * 9;
+    if (enemy.x < run.x - 1500) enemy.x += 3000;
+  }
+  if (passed && Math.floor(run.finale / 1.7) > seconds) run.events.push({ type: "won", x: run.x + Math.sin(run.finale * 7) * 260, y: run.y - 60 });
+}
+
 function showPaused() {
   show("paused", screens.paused(run, sound.wanted));
 }
@@ -105,8 +217,9 @@ function showPaused() {
 const best = () => runs[0]?.score ?? 0;
 
 function showTitle() {
-  show("title", screens.title(best(), todaysTwist()));
-  if (!canFill) panel.querySelector("[data-do=full]").hidden = true;
+  trip = null;
+  const { stars } = campaign;
+  show("title", screens.title(best(), campaign.ended ? t.campaign.finished : Object.keys(stars).length ? t.campaign.continueAt(journey.nextStage(campaign, false)) : "", todaysTwist()));
 }
 
 function showOver() {
@@ -174,6 +287,8 @@ function goBack() {
 
 function pauseOrGoBack() {
   if (["guide", "scores", "daily"].includes(state)) goBack();
+  else if (state === "map") showTitle();
+  else if (["cleared", "failed", "ending"].includes(state)) showMap();
   else togglePause();
 }
 
@@ -271,7 +386,9 @@ function frame(now) {
     rest += passed;
     for (; rest >= 1 / 60 && !run.choices && !run.over; rest -= 1 / 60) step(run, ...controls.move());
     sound.follow(run);
-    if (run.over) {
+    if (run.won) wonFor += passed;
+    if (trip && (run.over || wonFor > 1.7)) endStage();
+    else if (run.over) {
       const isRecord = run.score > best();
       latest = { score: run.score, time: run.time, level: run.level, cleaned: run.cleaned, date: Date.now() };
       runs = scores.add(runs, latest);
@@ -287,13 +404,17 @@ function frame(now) {
     }
     updateHud();
   }
+  if (state === "ending") moveParade(calm.matches ? 0 : passed);
   if (state === "guide") demo(passed);
-  else if (state !== "scores" && state !== "daily") field.draw(run, state === "playing" || state === "over" ? passed : 0, { stick: controls.stick(), hud: state !== "title" && state !== "over", isTitle: state === "title" });
+  else if (state === "map") drawMap(passed);
+  else if (state !== "scores" && state !== "daily") field.draw(run, ["playing", "over", "failed", "ending"].includes(state) ? passed : 0, { stick: controls.stick(), hud: ["playing", "choosing", "paused"].includes(state), isTitle: state === "title" || state === "ending" });
   requestAnimationFrame(frame);
 }
 
 function updateHud() {
-  $("score").textContent = run.score;
+  $("score").textContent = run.plan ? map.counter(run) : run.score;
+  if (run.plan) $("goal").style.setProperty("--part", `${partOf(run) * 100}%`);
+  if (run.time > sayUntil && $("say").firstChild) $("say").replaceChildren();
   $("clock").textContent = screens.clock(run.time);
   const levels = Object.values({ ...run.upgrades, ...run.supers, ...run.combos }).join();
   if (levels !== shownBuild) {
@@ -303,6 +424,7 @@ function updateHud() {
   shownBuild = levels;
   const boss = run.enemies.find((enemy) => KINDS[enemy.kind].isBoss);
   $("boss").hidden = !boss;
+  $("hud").classList.toggle("facing", Boolean(boss && run.plan));
   if (!boss) return;
   const parts = boss.pair ? run.enemies.filter((enemy) => enemy.pair === boss.pair) : [boss];
   const health = parts.reduce((sum, part) => sum + part.hp / part.full, 0) / (boss.pair ? 2 : 1);
@@ -322,6 +444,36 @@ panel.addEventListener("click", (event) => {
   } else if (button.dataset.tab) turnTo({ tab: button.dataset.tab, ...opened(ENTRIES[button.dataset.tab][0]) }, button);
   else if (button.dataset.entry) turnTo(opened(button.dataset.entry), button);
   else if (button.dataset.level) turnTo({ level: Number(button.dataset.level) }, button);
+  else if (button.dataset.world) {
+    const { stages } = WORLDS[button.dataset.world];
+    const open = stages.filter(({ id }) => journey.isOpen(campaign, id, place.isHard));
+    showMap({ id: (open.find(({ id }) => !journey.starsIn(campaign, id, place.isHard)[0]) ?? open.at(-1) ?? stages[0]).id });
+    focusOn(`[data-world="${button.dataset.world}"]`);
+  } else if (button.dataset.stage) {
+    showMap({ id: button.dataset.stage });
+    focusOn(`[data-stage="${button.dataset.stage}"]`);
+  } else if (button.dataset.hard) {
+    const isHard = button.dataset.hard === "true";
+    showMap({ isHard, id: journey.nextStage(campaign, isHard) });
+    focusOn(`[data-hard="${isHard}"]`);
+  } else if (button.dataset.skin) {
+    campaign = { ...campaign, skin: button.dataset.skin };
+    journey.save(storage, campaign);
+    wear();
+    showMap();
+    focusOn(`[data-skin="${button.dataset.skin}"]`);
+  } else if (button.dataset.do === "map") {
+    if (state === "paused" && !isSure(button, t.campaign.leaveSure)) return;
+    sound.stop();
+    showMap();
+  } else if (button.dataset.do === "menu") {
+    sound.stop();
+    run = opening();
+    showTitle();
+  } else if (button.dataset.do === "stage") startStage(place);
+  else if (button.dataset.do === "retry") startStage({ id: run.plan.stage.id, isHard: run.plan.isHard });
+  else if (button.dataset.do === "next") showMap({ id: STAGES[STAGES.findIndex(({ id }) => id === place.id) + 1].id });
+  else if (button.dataset.do === "ending") showEnding();
   else if (button.dataset.do === "continue") togglePause();
   else if (button.dataset.do === "back") goBack();
   else if (button.dataset.list) {
@@ -353,21 +505,26 @@ panel.addEventListener("click", (event) => {
   }
   else {
     // playing again and restarting keep the kind of run
+    if (trip) {
+      startStage(trip);
+      return;
+    }
     if (state === "title" || state === "scores") isDaily = false;
     if (isDaily) {
       startDaily();
       return;
     }
-    if (button.dataset.do === "full" && canFill && !isFull()) toggleFull();
     start();
   }
 });
+const focusOn = (query) => panel.querySelector(query).focus({ preventScroll: true });
 $("pause").addEventListener("click", togglePause);
 $("full").addEventListener("click", () => { toggleFull(); $("full").blur(); });
 $("full").hidden = !canFill;
 $("sound").addEventListener("click", () => { toggleSound(); $("sound").blur(); });
 speak(savedLanguage() ?? (navigator.language.startsWith("pt") ? "pt" : "en"));
 translatePage();
+wear();
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) return;
   if (state === "playing") togglePause();
@@ -410,7 +567,10 @@ async function openRanking() {
 /** Goes back to a run after the page reloads by itself, as it does inside a Claude artifact. */
 function resume(saved) {
   if (saved?.log?.length) {
-    run = replay(saved.seed, saved.log, saved.twist);
+    trip = saved.trip ?? null;
+    if (trip) place = trip;
+    run = replay(saved.seed, saved.log, saved.twist, trip ? newStage(trip.id, saved.seed, trip.isHard) : undefined);
+    if (trip) readyStage();
     if (run.choices) show("choosing", screens.upgrade(run));
     else showPaused();
     updateHud();
@@ -421,6 +581,6 @@ function resume(saved) {
   requestAnimationFrame(frame);
 }
 const hot = window.claude?.hot;
-hot?.snapshot?.(() => (["playing", "paused", "choosing"].includes(state === "guide" ? from : state) ? { seed: run.seed, log: run.log, twist: run.twist } : {}));
+hot?.snapshot?.(() => (["playing", "paused", "choosing"].includes(state === "guide" ? from : state) ? { seed: run.seed, log: run.log, twist: run.twist, trip } : {}));
 if (hot?.ready) hot.ready(resume);
 else resume(hot?.data);
