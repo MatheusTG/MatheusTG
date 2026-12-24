@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Data Keeper</title>
+<meta name="claude:search" content="Data Keeper is an endless survival game in the browser. A small robot walks with WASD, the arrows or a finger, shoots by itself, with music and effects, and cleans dirty data: NULLs, duplicates, outliers and four bosses that drop super bonuses. Each level offers an upgrade, with its progress to the maximum. It can fill the screen. In the style of Vampire Survivors.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="play/play.css">
+<script type="module" src="play/play.js"></script>
+</head>
+<body>
+<canvas id="field" aria-label="Game field"></canvas>
+<div id="hud" hidden>
+  <p><span id="score">0</span><small id="clock">0:00</small></p>
+  <div id="boss" hidden><b></b><i></i></div>
+  <ul id="supers" aria-label="Super bonuses"></ul>
+  <ul id="build" aria-label="Upgrades"></ul>
+</div>
+<a id="profile" href="https://github.com/MatheusTG" aria-label="Back to the GitHub profile">← GitHub profile</a>
+<div id="tools">
+  <button type="button" id="sound"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="waves" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path class="cross" d="M17 9.5l5 5M22 9.5l-5 5"/></svg></button>
+  <button type="button" id="pause" aria-label="Pause (P)" hidden><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+  <button type="button" id="full" aria-label="Full screen (F)" hidden><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+</div>
+<main id="panel" tabindex="-1"><h1>Data Keeper</h1></main>
+<p id="notice" role="status"></p>
+</body>
+</html>
