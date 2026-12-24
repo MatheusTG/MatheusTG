@@ -42,7 +42,8 @@ is on air and restarts the clock; when the time is up, the owner's version comes
   look before approving it
 - `public/play.html` and `public/play/`: Data Keeper, a game that runs in the browser. `rules.js` is
   the whole game without a screen: the same seed and inputs always give the same run,
-  and `texts.js` has every text in English and Portuguese
+  and `texts.js` has every text in English and Portuguese. `campaign.js` has the 25 stages of the
+  campaign, `story.js` their texts and `map.js` their screens; its progress stays in the browser
 
 Create the tables once with `psql "$DATABASE_URL" -f schema.sql`. The server reads:
 

@@ -1,12 +1,14 @@
 // Everything the player reads, in each language. The names of the upgrades are the same in both.
+import * as story from "./story.js";
 
 const en = {
+  campaign: story.en,
   profile: "← GitHub profile", profileLabel: "Back to the GitHub profile",
   field: "Game field", pauseLabel: "Pause (P)", fullLabel: "Full screen (F)",
   soundOn: "Turn the sound on (M)", soundOff: "Turn the sound off (M)",
   noFull: "Full screen is not available here.",
   slogan: "Clean the dirty data. Survive as long as you can.",
-  play: "Play", playFull: "Play full screen", again: "Play again", restart: "Restart",
+  play: "Play", again: "Play again", restart: "Restart",
   resume: "Continue", back: "← Back", menu: "Main menu", language: "Language",
   help: "Walk with WASD or the arrows, or drag your finger. The robot shoots by itself. Pick up clean cells to level up.",
   yourBest: (score) => `Your best: ${score}`,
@@ -97,6 +99,7 @@ const en = {
     loop: ["Infinite Loop", "A program that never stops. It circles around you and shoots, first at you and then everywhere. Each time it gets angry, it turns around and shoots more.", "Look for the gaps between the bullets and go through them."],
     lock: ["Deadlock", "Two processes, each waiting for the other. The chain between them hurts, and only the open yellow padlock takes damage. The last one left starts to shoot.", "They swap every 3 seconds. Stay away from the chain, which keeps turning."],
     fork: ["Fork Bomb", "A program that copies itself until the computer stops. It marks the floor before each explosion and lets out 2, 4 and 8 copies as it gets hurt, with more explosions each time.", "Leave the red circles before they fill up."],
+    legacy: ["Legacy System", "The machine nobody dares to turn off. It has a part of each boss before it.", "Each time it reboots, it fights in another way."],
   },
   upgrades: {
     rate: ["Shoot faster", (n) => `${n.toFixed(1)} shots/s`],
@@ -144,12 +147,13 @@ const en = {
 };
 
 const pt = {
+  campaign: story.pt,
   profile: "← Perfil no GitHub", profileLabel: "Voltar ao perfil no GitHub",
   field: "Campo do jogo", pauseLabel: "Pausar (P)", fullLabel: "Tela cheia (F)",
   soundOn: "Ligar o som (M)", soundOff: "Desligar o som (M)",
   noFull: "A tela cheia não está disponível aqui.",
   slogan: "Limpe os dados sujos. Sobreviva o quanto puder.",
-  play: "Jogar", playFull: "Jogar em tela cheia", again: "Jogar de novo", restart: "Recomeçar",
+  play: "Jogar", again: "Jogar de novo", restart: "Recomeçar",
   resume: "Continuar", back: "← Voltar", menu: "Tela inicial", language: "Idioma",
   help: "Ande com WASD ou as setas, ou arraste o dedo. O robô atira sozinho. Recolha células limpas para subir de nível.",
   yourBest: (score) => `Seu recorde: ${score}`,
@@ -240,6 +244,7 @@ const pt = {
     loop: ["Loop Infinito", "Um programa que nunca para. Gira ao seu redor e atira, ora em você, ora para todos os lados. Cada vez que fica bravo, inverte o giro e atira mais.", "Procure os espaços entre as balas e passe por eles."],
     lock: ["Deadlock", "Dois processos, cada um esperando o outro. A corrente entre eles machuca, e só o cadeado aberto, amarelo, leva dano. O último que sobra começa a atirar.", "Eles se alternam a cada 3 segundos. Fique longe da corrente, que não para de girar."],
     fork: ["Fork Bomb", "Um programa que se copia até travar o computador. Marca o chão antes de cada explosão e solta 2, 4 e 8 cópias conforme perde vida, com mais explosões a cada vez.", "Saia dos círculos vermelhos antes que eles se encham."],
+    legacy: ["Sistema Legado", "A máquina que ninguém tem coragem de desligar. Tem uma parte de cada chefe anterior.", "Cada vez que reinicia, luta de outro jeito."],
   },
   upgrades: {
     rate: ["Atira mais rápido", (n) => `${n.toFixed(1).replace(".", ",")} tiros/s`],

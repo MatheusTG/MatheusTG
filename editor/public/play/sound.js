@@ -1,6 +1,16 @@
 // Effects and music made by the browser itself: there are no sound files.
 
-const STEP = 60 / 116 / 4; // a sixteenth note at 116 beats per minute
+const stepAt = (tempo) => 60 / tempo / 4; // a sixteenth note
+
+// The same song changes key, speed and instrument in each world.
+const MOODS = {
+  endless: { shift: 0, tempo: 116, lead: "triangle" },
+  sheet: { shift: 3, tempo: 112, lead: "triangle" },
+  server: { shift: -4, tempo: 102, lead: "sine" },
+  network: { shift: 2, tempo: 124, lead: "square" },
+  memory: { shift: -7, tempo: 110, lead: "triangle" },
+  production: { shift: -2, tempo: 132, lead: "square" },
+};
 const hertz = (note) => 440 * 2 ** ((note - 69) / 12);
 
 // One bar per chord: the bass note, then the notes of the arpeggio.
@@ -55,9 +65,9 @@ export function createBand(context, music, effects) {
   }
 
   /** One sixteenth of the song. The layers come in one by one, from 1 to 4. */
-  function beat(count, at, layers, isBoss = false) {
-    const step = count % 16, bar = Math.floor(count / 16) % 8;
-    const chord = CHORDS[bar];
+  function beat(count, at, layers, isBoss = false, { shift, tempo, lead } = MOODS.endless) {
+    const step = count % 16, bar = Math.floor(count / 16) % 8, STEP = stepAt(tempo);
+    const chord = CHORDS[bar].map((note) => note + shift);
     if (BASS[step]) tone(music, at, { shape: "triangle", from: hertz(chord[0]), length: STEP * 2.4, volume: 0.34 });
     if (step % 2 === 0) {
       tone(music, at, { from: hertz(chord[ARPEGGIO[step / 2]] + 12), length: STEP * 1.5, volume: 0.045 });
@@ -73,7 +83,7 @@ export function createBand(context, music, effects) {
     if (layers >= 3) {
       if (step === 4 || step === 12) noise(music, at, { kind: "bandpass", pitch: 1900, length: 0.13, volume: 0.24 });
       const note = step % 2 === 0 && MELODY[bar * 8 + step / 2];
-      if (note) tone(music, at, { shape: "triangle", from: hertz(note), length: STEP * 3, volume: 0.17 });
+      if (note) tone(music, at, { shape: "triangle", shape: lead, from: hertz(note + shift), length: STEP * 3, volume: lead === "square" ? 0.05 : 0.17 });
     }
     if (layers >= 4) {
       if (step % 2 === 1) noise(music, at, { pitch: 9500, length: 0.03, volume: 0.05 });
@@ -114,6 +124,19 @@ export function createBand(context, music, effects) {
     fork: (at) => EFFECTS.boss(at),
     volley: (at) => tone(effects, at, { shape: "sawtooth", from: 500, to: 190, length: 0.18, volume: 0.09 }),
     angry: (at) => tone(effects, at, { shape: "sawtooth", from: 90, to: 320, length: 0.45, volume: 0.2 }),
+    legacy(at) {
+      EFFECTS.boss(at);
+      tone(effects, at, { shape: "sawtooth", from: 420, to: 28, length: 1.1, volume: 0.25 });
+    },
+    lane: (at) => tune(at, [81, 81, 81], 0.16, { length: 0.07, volume: 0.07 }),
+    burstlane: (at) => noise(effects, at, { kind: "bandpass", pitch: 2300, length: 0.4, volume: 0.22 }),
+    ring: (at) => tune(at, [52, 52, 57], 0.12, { shape: "sawtooth", length: 0.16, volume: 0.12 }),
+    node: (at) => tune(at, [67, 74, 79, 86], 0.07, { shape: "triangle", length: 0.25, volume: 0.25 }),
+    serverhit: (at) => tone(effects, at, { shape: "square", from: 190, to: 120, length: 0.14, volume: 0.14 }),
+    thrown: (at) => noise(effects, at, { kind: "lowpass", pitch: 900, length: 0.35, volume: 0.45 }),
+    crash: (at) => tone(effects, at, { shape: "sawtooth", from: 600, to: 30, length: 0.9, volume: 0.22 }),
+    won: (at) => tune(at, [72, 76, 79, 84, 88, 91, 96], 0.085, { shape: "triangle", length: 0.3, volume: 0.26 }),
+    star: (at) => tune(at, [84, 91], 0.06, { shape: "triangle", length: 0.25, volume: 0.24 }),
     swap: (at) => tune(at, [83, 88], 0.07, { length: 0.06, volume: 0.07 }),
     blocked: (at) => tone(effects, at, { from: 1900, to: 1500, length: 0.04, volume: 0.04 }),
     explosion: (at) => noise(effects, at, { kind: "lowpass", pitch: 900, length: 0.3, volume: 0.4 }),
@@ -155,13 +178,13 @@ export function connect(context) {
 
 export const layersAt = (time) => (time < 20 ? 1 : time < 45 ? 2 : time < 120 ? 3 : 4);
 
-const GAPS = { shot: 0.09, null: 0.05, mini: 0.05, dup: 0.05, out: 0.06, cache: 0.05, code: 0.05, hop: 0.08, leak: 0.06, mimic: 0.06, reveal: 0.1, cell: 0.035, blocked: 0.12, explosion: 0.09, link: 0.08, burst: 0.08 };
+const GAPS = { shot: 0.09, null: 0.05, mini: 0.05, dup: 0.05, out: 0.06, cache: 0.05, code: 0.05, hop: 0.08, leak: 0.06, mimic: 0.06, reveal: 0.1, cell: 0.035, blocked: 0.12, explosion: 0.09, serverhit: 0.12, link: 0.08, burst: 0.08 };
 
 export function createSound() {
   const wanted = read();
   const heard = {};
   let context, mixer, band, timer;
-  let count = 0, next = 0, layers = 1, streak = 0, isBoss = false;
+  let count = 0, next = 0, layers = 1, streak = 0, isBoss = false, mood = MOODS.endless;
 
   function read() {
     try { return { music: true, effects: true, ...JSON.parse(localStorage.getItem("data-keeper-sound")) }; } catch { return { music: true, effects: true }; }
@@ -188,7 +211,7 @@ export function createSound() {
   function schedule() {
     if (context.state !== "running") return;
     if (next < context.currentTime) next = context.currentTime + 0.05;
-    for (; next < context.currentTime + 0.2; next += STEP) band.beat(count++, next, layers, isBoss);
+    for (; next < context.currentTime + 0.2; next += stepAt(mood.tempo)) band.beat(count++, next, layers, isBoss, mood);
   }
 
   function effect(type) {
@@ -203,7 +226,9 @@ export function createSound() {
   return {
     wanted,
     effect,
-    start() {
+    /** `theme` is the world, in the campaign. */
+    start(theme = "endless") {
+      mood = MOODS[theme];
       wake();
       if (!context) return;
       clearInterval(timer);
@@ -225,8 +250,8 @@ export function createSound() {
     },
     sleep: () => context?.suspend(),
     follow(run) {
-      layers = layersAt(run.time);
-      isBoss = run.enemies.some((enemy) => enemy.title);
+      layers = layersAt(run.plan ? run.time * 2 + 20 : run.time);
+      isBoss = run.enemies.some((enemy) => enemy.lap);
       for (const { type } of run.events) effect(type);
     },
     set(name, isOn) {
