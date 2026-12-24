@@ -12,6 +12,7 @@ from drawings import (
     journey,
     now,
     play,
+    ranking,
     repos,
     signature,
     stats,
@@ -127,6 +128,7 @@ class Piece:
     link: str = PROFILE_URL
     private: tuple[str, ...] = ()  # options that aren't drawn and can't be open to visitors
     signed: bool = False  # drawn with the name of the last editor and the time left
+    ranked: bool = False  # drawn with the first places of the game
 
 
 BUTTONS = {
@@ -268,6 +270,17 @@ PIECES = {
         },
         private=("added",),
     ),
+    "ranking": Piece(
+        "Content",
+        {"table": Design(ranking.table), "podium": Design(ranking.podium)},
+        {
+            "title": Text("Can you beat them?", 24),
+            "invite": Text("This place is yours", 22),
+            "period": One("all", {"all": "All time", "week": "This week"}),
+        },
+        link=f"{EDITOR_URL}/play.html",
+        ranked=True,
+    ),
     "journey": Piece("Content", {"timeline": Design(journey.draw)}, {}),
     "divider": Piece(
         "Details",
@@ -364,7 +377,15 @@ def design(items, name):
     return designs.get(items.get(f"{name}.design")) or next(iter(designs.values()))
 
 
-def render(items, slot, theme, phone=False, author="", left=None):
+def ranking_period(items, slot):
+    """Which places of the game the piece in this slot shows, or None if it doesn't show any."""
+    name = piece_in(items, slot)
+    if name is None or not PIECES[name].ranked:
+        return None
+    return items.get(f"{name}.period", PIECES[name].options["period"].default)
+
+
+def render(items, slot, theme, phone=False, author="", left=None, places=()):
     name = piece_in(items, slot)
     if name is None:
         return EMPTY
@@ -377,4 +398,6 @@ def render(items, slot, theme, phone=False, author="", left=None):
     }
     if piece.signed:
         options |= {"author": author, "left": left}
+    if piece.ranked:
+        options["places"] = places
     return look.draw(theme, phone, **options)
