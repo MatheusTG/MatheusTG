@@ -1,0 +1,114 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { BOSSES, HEARTS, SUPERS, UPGRADES, autopilot, choose, newRun, replay, step } from "../public/play/rules.js";
+
+function play(seed, limit = 1200) {
+  const run = newRun(seed);
+  let turn = 0;
+  while (!run.over && run.time < limit) {
+    if (run.choices) choose(run, turn++ % run.choices.length);
+    step(run, ...autopilot(run));
+    run.events = [];
+  }
+  return run;
+}
+
+test("a recorded run gives the same score when it is played again", () => {
+  const run = play(77);
+  const again = replay(77, JSON.parse(JSON.stringify(run.log)));
+  for (const key of ["score", "ticks", "level", "cleaned", "over", "x", "y"]) assert.equal(again[key], run[key], key);
+});
+
+test("the rules avoid math that browsers may round differently", () => {
+  const code = readFileSync(new URL("../public/play/rules.js", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, "");
+  assert.doesNotMatch(code, /Math\.(sin|cos|tan|atan2?|pow|exp|log|hypot|random)\b|\*\*|Date|performance/);
+});
+
+test("a run ends and no upgrade passes its maximum", () => {
+  const runs = [11, 23].map((seed) => play(seed));
+  for (const run of runs) {
+    assert.ok(run.over, `seed ${run.seed} ended`);
+    for (const [id, { max }] of Object.entries(UPGRADES)) assert.ok(run.upgrades[id] <= max, id);
+    for (const [id, { max }] of Object.entries(SUPERS)) assert.ok(run.supers[id] <= max, id);
+  }
+});
+
+test("the game waits for an upgrade, and ignores a choice that is not there", () => {
+  const run = newRun(1);
+  run.xp = run.need;
+  step(run, 0, 0);
+  const { ticks } = run;
+  step(run, 16, 0);
+  assert.equal(run.ticks, ticks);
+  assert.equal(choose(run, 9), false);
+  assert.equal(choose(run, 0), true);
+  assert.equal(run.choices, null);
+});
+
+test("ROLLBACK gives back two hearts, never more than the maximum", () => {
+  for (const [before, after] of [[1, 3], [4, HEARTS]]) {
+    const run = newRun(1);
+    run.hearts = before;
+    run.choices = ["heal"];
+    choose(run, 0);
+    assert.equal(run.hearts, after);
+  }
+});
+
+/** A run where the boss of this number has just arrived. */
+function facing(number) {
+  const run = newRun(5);
+  run.bosses = number;
+  run.untilBoss = 0;
+  run.untilEnemy = 1e9;
+  step(run, 0, 0);
+  return run;
+}
+
+test("the bosses come in order and start again as a new version", () => {
+  const titles = [0, 1, 2, 3, 4].map((number) => facing(number).enemies[0].title);
+  assert.deepEqual(titles, [...BOSSES.map(([, name]) => name), "Corrupted Table v2"]);
+});
+
+test("only the open padlock of Deadlock takes damage, and the chest comes after both", () => {
+  const run = facing(2);
+  const [closed, open] = run.enemies;
+  run.supers.collector = 1;
+  Object.assign(run, { x: open.x, y: open.y, safe: 99 });
+  closed.hp = open.hp = 1;
+  step(run, 0, 0);
+  assert.ok(open.dead);
+  assert.ok(!closed.dead);
+  assert.equal(run.chests.length, 0);
+  run.untilBlast = 0;
+  step(run, 0, 0);
+  assert.ok(closed.dead);
+  assert.equal(run.chests.length, 1);
+});
+
+test("a chest offers super bonuses", () => {
+  const run = newRun(1);
+  run.chests.push({ x: 0, y: 0 });
+  step(run, 0, 0);
+  assert.equal(run.choices.length, 3);
+  const [id] = run.choices;
+  assert.ok(id in SUPERS);
+  choose(run, 0);
+  assert.equal(run.supers[id], 1);
+});
+
+test("FIREWALL blocks a hit and BACKUP brings the robot back once", () => {
+  const run = newRun(1);
+  run.untilEnemy = 1e9;
+  Object.assign(run.supers, { firewall: 1, backup: 1 });
+  run.hearts = 1;
+  const explode = () => { run.safe = 0; run.zones.push({ x: run.x, y: run.y, r: 64, left: 0 }); step(run, 0, 0); };
+  explode();
+  assert.equal(run.hearts, 1);
+  explode();
+  assert.equal(run.hearts, 3);
+  run.hearts = 1;
+  explode();
+  assert.ok(run.over);
+});

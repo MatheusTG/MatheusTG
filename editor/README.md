@@ -33,6 +33,8 @@ is on air and restarts the clock; when the time is up, the owner's version comes
 - `web.py`: what the addresses share
 - `public/`: the page of the editor, for visitors and for the owner, who can see how an edit would
   look before approving it
+- `public/play.html` and `public/play/`: Data Keeper, a game that runs in the browser. `rules.js` is
+  the whole game without a screen: the same seed and inputs always give the same run
 
 Create the tables once with `psql "$DATABASE_URL" -f schema.sql`. The server reads:
 

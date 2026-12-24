@@ -1,0 +1,493 @@
+// Draws a run on the canvas. It only reads the run, apart from taking its events.
+import { HEARTS, KINDS, chains, shields } from "./rules.js";
+
+const INK = "#1c0810", MINT = "#7ff0e2", CORAL = "#ff6b57", YELLOW = "#ffd84d";
+const VALUES = ["id", "42", "true", "Ana", "3.14", "2026", "SP", "ok"];
+const SPARKS = { null: "#d8324a", dup: "#ef7cc0", mini: "#ef7cc0", out: YELLOW, boss: CORAL, hurt: "#fff", level: MINT,
+  loop: "#4fc3f7", lock: YELLOW, fork: CORAL, explosion: YELLOW, chest: YELLOW, revive: MINT, absorbed: MINT, turbo: YELLOW };
+const BIG = ["boss", "loop", "lock", "fork", "level", "chest", "revive"];
+const FONT = '"Space Grotesk", system-ui, sans-serif';
+
+export function createField(canvas) {
+  const x = canvas.getContext("2d");
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  let sparks = [], rings = [], shake = 0, warning = 0, warningText = "";
+
+  /** Every screen sees the same area, so a bigger one is no advantage. */
+  function fit() {
+    const ratio = Math.min(2, devicePixelRatio || 1);
+    const width = canvas.clientWidth, height = canvas.clientHeight;
+    const w = Math.round(width * ratio), h = Math.round(height * ratio);
+    if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
+    const zoom = Math.max(Math.sqrt((width * height) / 330000), width / 900, height / 900);
+    return { ratio, width, height, zoom };
+  }
+
+  function take(events) {
+    for (const { type, x: ex, y: ey, text, radius } of events) {
+      if (type === "warning") [warning, warningText] = [2.4, `${text} incoming!`];
+      if (radius) rings.push({ x: ex, y: ey, radius, left: 0.4, color: type === "wave" ? MINT : YELLOW });
+      if (type === "explosion") shake = Math.max(shake, 4);
+      if (!SPARKS[type]) continue;
+      if (type === "hurt") shake = 9;
+      if (KINDS[type]?.isBoss) shake = 12;
+      for (let i = BIG.includes(type) ? 26 : 7; i > 0; i--) {
+        const angle = Math.random() * 7, speed = 50 + Math.random() * 140;
+        sparks.push({ x: ex, y: ey, dx: Math.cos(angle) * speed, dy: Math.sin(angle) * speed, left: 0.5, color: SPARKS[type] });
+      }
+      if (KINDS[type]) sparks.push({ x: ex, y: ey - 14, dx: 0, dy: -40, left: 0.6, color: "#fff", text: `+${KINDS[type].points}` });
+    }
+    events.length = 0;
+    sparks = sparks.slice(-220);
+  }
+
+  function drawSparks(passed) {
+    x.textAlign = "center";
+    x.font = "700 13px monospace";
+    for (const spark of sparks) {
+      spark.left -= passed;
+      spark.x += spark.dx * passed;
+      spark.y += spark.dy * passed;
+      x.globalAlpha = Math.max(0, Math.min(1, spark.left * 2.5));
+      x.fillStyle = spark.color;
+      if (spark.text) x.fillText(spark.text, spark.x, spark.y);
+      else x.fillRect(spark.x - 2.5, spark.y - 2.5, 5, 5);
+    }
+    x.globalAlpha = 1;
+    sparks = sparks.filter((spark) => spark.left > 0);
+  }
+
+  function drawRings(passed) {
+    for (const ring of rings) {
+      ring.left -= passed;
+      const part = Math.max(0, ring.left / 0.4);
+      x.globalAlpha = part * 0.8;
+      x.lineWidth = 3 + part * 12;
+      x.strokeStyle = ring.color;
+      x.beginPath();
+      x.arc(ring.x, ring.y, ring.radius * (1 - part * part * 0.8), 0, 7);
+      x.stroke();
+    }
+    x.globalAlpha = 1;
+    rings = rings.filter((ring) => ring.left > 0);
+  }
+
+  function draw(run, passed, { stick, hud, isTitle }) {
+    const { ratio, width, height, zoom } = fit();
+    const viewWidth = width / zoom, viewHeight = height / zoom;
+    take(run.events);
+    shake = Math.max(0, shake - passed * 30);
+    const tremor = calm.matches ? 0 : shake;
+    const left = run.x - viewWidth / 2 - Math.sin(run.time * 90) * tremor;
+    // on the title screen the robot stands above the name
+    const top = run.y - viewHeight * (isTitle ? 0.24 : 0.5) - Math.cos(run.time * 70) * tremor;
+
+    x.setTransform(ratio * zoom, 0, 0, ratio * zoom, -left * ratio * zoom, -top * ratio * zoom);
+    drawFloor(x, left, top, viewWidth, viewHeight);
+    for (const zone of run.zones) drawZone(x, zone);
+    for (const cell of run.cells) drawCell(x, cell, run.time);
+    for (const chest of run.chests) drawChest(x, chest, run.time);
+    for (const [a, b] of chains(run)) drawChain(x, a, b);
+    for (const enemy of [...run.enemies].sort((a, b) => a.y - b.y)) drawEnemy(x, enemy, run.time);
+    for (const shot of run.shots) drawShot(x, shot);
+    x.lineWidth = 2;
+    for (const shield of shields(run)) box(x, shield.x - 9, shield.y - 9, 18, 18, 5, MINT, "#0b3b40");
+    for (const { x: rx, y: ry } of run.replicas) drawRobot(x, { ...run, x: rx, y: ry, safe: 0 }, "#bff7ef", 0.72);
+    if (run.turbo > 0) drawGlow(x, run);
+    drawRobot(x, run);
+    if (run.supers.firewall && run.untilFirewall <= 0) drawBubble(x, run);
+    for (const bullet of run.bullets) drawBullet(x, bullet);
+    drawRings(passed);
+    drawSparks(passed);
+
+    x.setTransform(ratio, 0, 0, ratio, 0, 0);
+    if (hud) {
+      drawHud(x, run, width, height);
+      for (const chest of run.chests) drawArrow(x, (chest.x - left) * zoom, (chest.y - top) * zoom, width, height);
+    }
+    if (warning > 0) {
+      warning -= passed;
+      if (hud) {
+        x.textAlign = "center";
+        x.font = `700 22px ${FONT}`;
+        x.fillStyle = YELLOW;
+        x.fillText(warningText, width / 2, 122);
+      }
+    }
+    if (stick) drawStick(x, stick);
+  }
+  return { draw };
+}
+
+function box(x, left, top, width, height, radius, fill, line) {
+  x.beginPath();
+  x.roundRect(left, top, width, height, radius);
+  x.fillStyle = fill;
+  x.fill();
+  if (line) { x.strokeStyle = line; x.stroke(); }
+}
+
+function dot(x, cx, cy, radius, fill) {
+  x.beginPath();
+  x.arc(cx, cy, radius, 0, 7);
+  x.fillStyle = fill;
+  x.fill();
+}
+
+function shadow(x, y, width, height) {
+  x.fillStyle = "#00000050";
+  x.beginPath();
+  x.ellipse(0, y, width, height, 0, 0, 7);
+  x.fill();
+}
+
+function eyes(x, y, size, apart, middle = 0) {
+  for (const side of [-1, 1]) {
+    dot(x, middle + side * apart, y, size, "#fff");
+    dot(x, middle + side * apart, y + size * 0.2, size * 0.5, INK);
+  }
+}
+
+/** An endless table, with a few values that are always in the same cells. */
+function drawFloor(x, left, top, width, height) {
+  const w = 96, h = 48;
+  x.fillStyle = "#123f45";
+  x.fillRect(left - 1, top - 1, width + 2, height + 2);
+  x.font = "500 13px monospace";
+  x.textAlign = "left";
+  x.textBaseline = "middle";
+  for (let row = Math.floor(top / h); row * h < top + height; row++) {
+    if (row % 2 === 0) {
+      x.fillStyle = "#ffffff08";
+      x.fillRect(left, row * h, width, h);
+    }
+    x.fillStyle = "#ffffff1c";
+    for (let column = Math.floor(left / w); column * w < left + width; column++) {
+      const mix = Math.imul((column * 73856093) ^ (row * 19349663), 2654435761) >>> 8;
+      if (mix % 3 === 0) x.fillText(VALUES[mix % 8], column * w + 10, row * h + h / 2);
+    }
+  }
+  x.strokeStyle = "#ffffff14";
+  x.lineWidth = 1;
+  x.beginPath();
+  for (let i = Math.ceil(left / w); i * w < left + width; i++) { x.moveTo(i * w, top); x.lineTo(i * w, top + height); }
+  for (let i = Math.ceil(top / h); i * h < top + height; i++) { x.moveTo(left, i * h); x.lineTo(left + width, i * h); }
+  x.stroke();
+}
+
+function drawCell(x, cell, time) {
+  const y = cell.y + Math.sin(time * 5 + cell.x) * 2;
+  x.lineWidth = 2;
+  box(x, cell.x - 7, y - 7, 14, 14, 4, MINT, "#0b3b40");
+  x.beginPath();
+  x.moveTo(cell.x - 3, y);
+  x.lineTo(cell.x - 0.5, y + 3);
+  x.lineTo(cell.x + 4, y - 3);
+  x.stroke();
+}
+
+function drawShot(x, shot) {
+  x.save();
+  x.translate(shot.x, shot.y);
+  x.rotate(Math.atan2(shot.dy, shot.dx));
+  x.lineWidth = 2;
+  box(x, -16, -2, 14, 4, 2, "#ffe48a88");
+  box(x, -6, -4.5, 13, 9, 4, "#ffe48a", INK);
+  x.restore();
+}
+
+/** Fills up until the moment it explodes. */
+function drawZone(x, zone) {
+  const part = 1 - Math.max(0, Math.min(1, zone.left / 1.15));
+  dot(x, zone.x, zone.y, zone.r, "#ff6b5733");
+  dot(x, zone.x, zone.y, zone.r * part, "#ff6b5770");
+  x.lineWidth = 2.5;
+  x.strokeStyle = YELLOW;
+  x.beginPath();
+  x.arc(zone.x, zone.y, zone.r, 0, 7);
+  x.stroke();
+}
+
+function drawBullet(x, bullet) {
+  dot(x, bullet.x, bullet.y, 8, INK);
+  dot(x, bullet.x, bullet.y, 6, "#4fc3f7");
+  dot(x, bullet.x - 1.5, bullet.y - 1.5, 2.5, "#fff");
+}
+
+function drawChest(x, chest, time) {
+  x.save();
+  x.translate(chest.x, chest.y + Math.sin(time * 4) * 3);
+  dot(x, 0, 0, 30 + Math.sin(time * 6) * 3, "#ffd84d40");
+  x.lineWidth = 2;
+  box(x, -19, -4, 38, 19, 4, "#e0a92e", INK);
+  box(x, -19, -16, 38, 14, 7, YELLOW, INK);
+  box(x, -5, -7, 10, 11, 3, "#fff", INK);
+  x.restore();
+}
+
+function drawChain(x, a, b) {
+  x.save();
+  x.lineCap = "round";
+  x.beginPath();
+  x.moveTo(a.x, a.y);
+  x.lineTo(b.x, b.y);
+  x.lineWidth = 11;
+  x.strokeStyle = INK;
+  x.stroke();
+  x.setLineDash([9, 8]);
+  x.lineWidth = 6;
+  x.strokeStyle = CORAL;
+  x.stroke();
+  x.restore();
+}
+
+function drawGlow(x, run) {
+  dot(x, run.x, run.y - 6, 32 + Math.sin(run.time * 20) * 3, "#ffd84d55");
+}
+
+function drawBubble(x, run) {
+  dot(x, run.x, run.y - 6, 33, "#7ff0e226");
+  x.lineWidth = 2;
+  x.strokeStyle = MINT;
+  x.stroke();
+}
+
+/** Points to a chest that is out of sight. */
+function drawArrow(x, cx, cy, width, height) {
+  if (cx > 0 && cx < width && cy > 0 && cy < height) return;
+  x.save();
+  x.translate(Math.max(34, Math.min(width - 34, cx)), Math.max(90, Math.min(height - 150, cy)));
+  x.rotate(Math.atan2(cy - height / 2, cx - width / 2));
+  x.beginPath();
+  x.moveTo(18, 0);
+  x.lineTo(-10, -14);
+  x.lineTo(-4, 0);
+  x.lineTo(-10, 14);
+  x.closePath();
+  x.fillStyle = YELLOW;
+  x.fill();
+  x.lineWidth = 2;
+  x.strokeStyle = INK;
+  x.stroke();
+  x.restore();
+}
+
+function drawRobot(x, run, body = "#fff", size = 1) {
+  const stride = run.moving ? Math.sin(run.time * 16) : 0;
+  x.save();
+  x.translate(run.x, run.y);
+  if (run.safe > 0 && !run.over && Math.sin(run.time * 40) > 0) x.globalAlpha = 0.4;
+  x.scale(size, size);
+  shadow(x, 20, 15, 5);
+  x.scale(run.face, 1);
+  x.lineWidth = 2;
+  box(x, -10, 11 - Math.max(0, stride) * 4, 7, 9, 3, "#f3c64e", INK);
+  box(x, 3, 11 - Math.max(0, -stride) * 4, 7, 9, 3, "#f3c64e", INK);
+  x.translate(0, -Math.abs(stride) * 1.5);
+
+  x.save(); // the broom
+  x.translate(14, 5);
+  x.rotate(0.5 + stride * 0.15);
+  box(x, -1.5, -18, 3, 28, 1, "#f1e3da", INK);
+  box(x, -6, 8, 12, 8, 2, CORAL, INK);
+  x.restore();
+
+  box(x, -12, -2, 24, 16, 5, body, INK);
+  box(x, -5, 3, 10, 6, 2, "#0f8a86");
+  box(x, -15, -23, 30, 22, 8, body, INK);
+  box(x, -10, -18, 23, 12, 5, "#0b3b40");
+  x.fillStyle = MINT;
+  x.fillRect(-3, -15, 4, 6);
+  x.fillRect(6, -15, 4, 6);
+  x.beginPath();
+  x.moveTo(0, -23);
+  x.lineTo(-2, -31);
+  x.strokeStyle = INK;
+  x.stroke();
+  dot(x, -2, -32, 3.5, CORAL);
+  x.stroke();
+  x.restore();
+}
+
+const DRAWINGS = {
+  null(x, enemy, wave, paint) {
+    x.scale(1 + wave * 0.05, 1 - wave * 0.05);
+    x.beginPath();
+    x.moveTo(-17, 15);
+    x.lineTo(-17, -3);
+    x.arc(0, -3, 17, Math.PI, 0);
+    x.lineTo(17, 15);
+    for (let i = 0; i < 4; i++) x.quadraticCurveTo(12.8 - i * 8.5, i % 2 ? 19 : 9, 8.5 - i * 8.5, 15);
+    x.fillStyle = paint("#d8324a");
+    x.fill();
+    x.strokeStyle = INK;
+    x.stroke();
+    eyes(x, -7, 4.5, 6);
+    x.fillStyle = enemy.flash > 0 ? INK : "#fff";
+    x.fillText("NULL", 0, 6);
+  },
+  dup(x, enemy, wave, paint) {
+    box(x, -9, -17, 26, 26, 6, paint("#c94b9a"), INK);
+    box(x, -17, -9 + wave, 26, 26, 6, paint("#ef7cc0"), INK);
+    eyes(x, wave, 4, 5.5, -4);
+    x.fillStyle = INK;
+    x.fillText("×2", -4, 10 + wave);
+  },
+  mini(x, enemy, wave, paint) {
+    box(x, -10, -10 + wave, 20, 20, 5, paint("#ef7cc0"), INK);
+    eyes(x, wave - 1, 3.4, 4.5);
+  },
+  out(x, enemy, wave, paint, time) {
+    const aiming = enemy.dash > 0 && enemy.dash < 0.35;
+    x.save();
+    x.rotate(time * (enemy.dash < 0 ? 14 : 1.5));
+    x.beginPath();
+    for (let i = 0; i < 16; i++) {
+      const radius = i % 2 ? 10 : aiming ? 22 : 18;
+      x.lineTo(Math.cos((i * Math.PI) / 8) * radius, Math.sin((i * Math.PI) / 8) * radius);
+    }
+    x.closePath();
+    x.fillStyle = paint(enemy.dash < 0.35 ? YELLOW : "#8f6bf0");
+    x.fill();
+    x.strokeStyle = INK;
+    x.stroke();
+    x.restore();
+    eyes(x, 0, 3.6, 4.6);
+  },
+  boss(x, enemy, wave, paint) {
+    x.translate(0, wave * 2);
+    box(x, -44, -40, 88, 80, 10, paint("#7a1f35"), INK);
+    for (let column = 0; column < 4; column++) {
+      for (let row = 0; row < 4; row++) {
+        const color = (column * 3 + row * 5) % 7 === 1 ? CORAL : row ? "#f6d9d2" : "#c4203a";
+        box(x, -39 + column * 20, -35 + row * 19, 17, 15, 3, color);
+      }
+    }
+    eyes(x, -4, 11, 15);
+    x.fillStyle = INK;
+    x.beginPath();
+    for (let i = 0; i <= 6; i++) x.lineTo(-18 + i * 6, i % 2 ? 26 : 18);
+    x.lineTo(18, 31);
+    x.lineTo(-18, 31);
+    x.fill();
+  },
+  loop(x, enemy, wave, paint, time) {
+    x.save(); // two arrows that chase each other
+    x.rotate(time * 3);
+    for (const turn of [0, Math.PI]) {
+      x.save();
+      x.rotate(turn);
+      for (const [width, color] of [[17, INK], [12, paint("#2196d8")]]) {
+        x.beginPath();
+        x.arc(0, 0, 29, 0.25, 2.6);
+        x.lineWidth = width;
+        x.strokeStyle = color;
+        x.stroke();
+      }
+      x.beginPath();
+      x.moveTo(44, 8);
+      x.lineTo(13, 8);
+      x.lineTo(30, -14);
+      x.closePath();
+      x.fillStyle = paint("#4fc3f7");
+      x.fill();
+      x.lineWidth = 2.5;
+      x.strokeStyle = INK;
+      x.stroke();
+      x.restore();
+    }
+    x.restore();
+    dot(x, 0, 0, 17, INK);
+    eyes(x, -1, 6.5, 7);
+  },
+  lock(x, enemy, wave, paint) {
+    const isOpen = enemy.pair.alive === 1 || enemy.pair.open === enemy.side;
+    x.save();
+    x.translate(isOpen ? 9 : 0, isOpen ? -9 : 0);
+    for (const [width, color] of [[12, INK], [7, "#d5dee0"]]) {
+      x.beginPath();
+      x.arc(0, -12, 14, Math.PI, 0);
+      x.lineTo(14, -2);
+      x.moveTo(-14, -12);
+      x.lineTo(-14, isOpen ? -8 : -2);
+      x.lineWidth = width;
+      x.strokeStyle = color;
+      x.stroke();
+    }
+    x.restore();
+    x.lineWidth = 2.5;
+    box(x, -25, -7, 50, 38, 9, paint(isOpen ? YELLOW : "#7c8b93"), INK);
+    eyes(x, 7, 6.5, 9);
+    box(x, -8, 19, 16, 5, 2, INK);
+  },
+  fork(x, enemy, wave, paint, time) {
+    const isAngry = enemy.hp < enemy.full / 2;
+    x.scale(1 + wave * 0.03, 1 - wave * 0.03);
+    dot(x, 0, 0, 39, paint(isAngry ? "#8c1c2f" : "#2b2438"));
+    x.lineWidth = 3;
+    x.strokeStyle = INK;
+    x.stroke();
+    x.beginPath(); // the fuse splits in two, like a fork
+    x.moveTo(0, -38);
+    x.lineTo(0, -48);
+    x.lineTo(-13, -60);
+    x.moveTo(0, -48);
+    x.lineTo(13, -60);
+    x.lineWidth = 5;
+    x.strokeStyle = "#e8cfa5";
+    x.stroke();
+    for (const side of [-13, 13]) {
+      dot(x, side, -62, 7 + Math.sin(time * 22 + side) * 2, CORAL);
+      dot(x, side, -62, 3.5, YELLOW);
+    }
+    eyes(x, -5, 10, 14);
+    x.fillStyle = "#fff";
+    x.font = "700 17px monospace";
+    x.fillText("fork()", 0, 21);
+  },
+};
+
+function drawEnemy(x, enemy, time) {
+  x.save();
+  x.translate(enemy.x, enemy.y);
+  shadow(x, enemy.r + 3, enemy.r * 0.9, enemy.r * 0.28);
+  x.lineWidth = 2;
+  x.textAlign = "center";
+  x.textBaseline = "middle";
+  x.font = "700 10px monospace";
+  const paint = (color) => (enemy.flash > 0 ? "#fff" : color);
+  DRAWINGS[enemy.kind](x, enemy, Math.sin(time * 7 + enemy.id), paint, time);
+  x.restore();
+}
+
+function drawHud(x, run, width, height) {
+  x.lineWidth = 2;
+  for (let i = 0; i < HEARTS; i++) {
+    x.save();
+    x.translate(24 + i * 25, 28);
+    x.beginPath();
+    x.moveTo(0, 8);
+    x.bezierCurveTo(-16, -3, -8, -14, 0, -5);
+    x.bezierCurveTo(8, -14, 16, -3, 0, 8);
+    x.fillStyle = i < run.hearts ? CORAL : "#00000055";
+    x.fill();
+    x.strokeStyle = INK;
+    x.stroke();
+    x.restore();
+  }
+  x.fillStyle = "#fff";
+  x.font = `700 15px ${FONT}`;
+  x.textAlign = "left";
+  x.textBaseline = "middle";
+  x.fillText(`Level ${run.level}`, 14, 54);
+  box(x, 0, height - 9, width, 9, 0, "#00000066");
+  box(x, 0, height - 9, width * Math.min(1, run.xp / run.need), 9, 0, MINT);
+}
+
+function drawStick(x, stick) {
+  x.globalAlpha = 0.35;
+  dot(x, stick.x, stick.y, 44, "#fff");
+  x.globalAlpha = 0.8;
+  dot(x, stick.x + stick.dx * 30, stick.y + stick.dy * 30, 20, "#fff");
+  x.globalAlpha = 1;
+}
