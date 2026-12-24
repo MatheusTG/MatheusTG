@@ -11,6 +11,7 @@ from drawings import (
     edit,
     journey,
     now,
+    play,
     repos,
     signature,
     stats,
@@ -200,6 +201,12 @@ PIECES = {
             "note": Text("Make this page yours", 50),
         },
         link=EDITOR_URL,
+    ),
+    "play": Piece(
+        "Links",
+        {"robot": Design(play.robot), **BUTTONS},
+        {"label": Text("Play", 14)},
+        link=f"{EDITOR_URL}/play.html",
     ),
     "now": Piece(
         "Content",

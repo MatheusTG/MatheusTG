@@ -9,7 +9,7 @@
   srcset="https://matheustg-readme.vercel.app/api/slot?n=2&amp;theme=dark&amp;phone=1"><source
   media="(max-width: 600px)" srcset="https://matheustg-readme.vercel.app/api/slot?n=2&amp;theme=light&amp;phone=1"><source
   media="(prefers-color-scheme: dark)" srcset="https://matheustg-readme.vercel.app/api/slot?n=2&amp;theme=dark"><img
-  src="https://matheustg-readme.vercel.app/api/slot?n=2&amp;theme=light" alt="Piece 2 of this README"></picture></a>
+  src="https://matheustg-readme.vercel.app/api/slot?n=2&amp;theme=light" alt="Piece 2 of this README" align="right"></picture></a>
 <a href="https://matheustg-readme.vercel.app/api/link?n=3"><picture><source
   media="(max-width: 600px) and (prefers-color-scheme:dark)"
   srcset="https://matheustg-readme.vercel.app/api/slot?n=3&amp;theme=dark&amp;phone=1"><source
