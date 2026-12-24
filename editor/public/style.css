@@ -100,9 +100,9 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; min-height: 0
 .readme[data-theme=light] { background: #fff; border-color: #d1d9e0; color: #1f2328; }
 
 .piece { position: relative; display: inline-block; max-width: 100%; margin: 0 4px 6px 0; vertical-align: top; }
-/* as on GitHub, where the first place goes to the right */
-.piece:first-child { float: right; margin: 0 0 6px; }
-.piece:first-child:has([data-group=Links]) { margin-left: 20px; }
+/* as on GitHub, where the first two places go to the right */
+.piece:nth-child(-n+2) { float: right; margin: 0 0 6px; }
+.piece:nth-child(-n+2):has([data-group=Links]) { margin-left: 20px; }
 .piece > .pick {
   display: block;
   min-height: 24px;
