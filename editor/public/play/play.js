@@ -1,6 +1,7 @@
 import { createField, drawPortrait } from "./draw.js";
 import { ENTRIES, createDemo, maxOf } from "./guide.js";
 import { KINDS, autopilot, choose, newRun, replay, step } from "./rules.js";
+import { SIGN_IN, createRanking, isWorthSending } from "./ranking.js";
 import * as scores from "./scores.js";
 import * as screens from "./screens.js";
 import { createControls } from "./controls.js";
@@ -28,6 +29,11 @@ let runs = scores.read(storage);
 let latest = null;
 let page = { tab: "basics", id: "move", level: 0 }; // what the guide shows
 let demo = null;
+const ranking = createRanking(storage);
+let list = "all"; // which scores to show
+let ticket = null; // of this run
+let entry = null; // what goes to the ranking when this run ends
+let status = "none"; // how sending it is going
 
 function savedLanguage() {
   try { return storage.getItem("data-keeper-language"); } catch { return null; }
@@ -62,7 +68,11 @@ function show(next, html = "") {
 }
 
 function start() {
-  run = newRun(crypto.getRandomValues(new Uint32Array(1))[0]);
+  ticket = ranking.takeTicket();
+  run = newRun(ticket?.seed ?? crypto.getRandomValues(new Uint32Array(1))[0]);
+  entry = null;
+  status = "none";
+  ranking.load(); // the ticket of the next run
   rest = 0;
   show("playing");
   sound.start();
@@ -81,6 +91,49 @@ function showTitle() {
 
 function showOver() {
   show("over", screens.over(run, best(), latest !== null && latest === runs[0]));
+  showSending();
+}
+
+function showSending() {
+  if (state === "over") $("sending").innerHTML = screens.sending(status, ranking.board);
+}
+
+function showScores(note = "") {
+  show("scores", screens.scores({ list, runs, latest: from === "over" ? latest : null, board: ranking.board, note }));
+}
+
+/** After a run ends, or when the player comes back from GitHub. */
+async function send() {
+  const sent = entry;
+  if (!sent || !ranking.board) return;
+  if (!ranking.board.me) status = "offer";
+  else if (!isWorthSending(ranking.board, sent.score)) status = "notBest";
+  else {
+    status = "sending";
+    showSending();
+    const result = await ranking.send(sent);
+    if (entry !== sent) return; // another run has already started
+    status = result === "failed" && !ranking.board.me ? "offer" : result;
+  }
+  showSending();
+}
+
+function signIn() {
+  if (entry) ranking.keep(entry);
+  location.href = SIGN_IN;
+}
+
+/** What can't be undone asks for a second tap. */
+function isSure(button, question) {
+  if (button.dataset.sure) return true;
+  button.dataset.sure = "yes";
+  button.textContent = question;
+  return false;
+}
+
+async function tell(request) {
+  const worked = await ranking.tell(request);
+  if (state === "scores") showScores(worked ? "" : t.failed);
 }
 
 function goTo(next) {
@@ -88,7 +141,10 @@ function goTo(next) {
   if (next === "guide") {
     show("guide", screens.guide(page));
     showEntry();
-  } else show("scores", screens.scores(runs, from === "over" ? latest : null));
+  } else {
+    showScores();
+    ranking.load().then(() => { if (state === "scores") showScores(); });
+  }
 }
 
 function goBack() {
@@ -118,7 +174,7 @@ function turnTo(changes, button) {
 }
 
 // halfway to the maximum, where the difference is already easy to see
-const entry = (id) => ({ id, level: Math.ceil(maxOf(id) / 2) });
+const opened = (id) => ({ id, level: Math.ceil(maxOf(id) / 2) });
 
 function setLanguage(chosen) {
   speak(chosen);
@@ -201,7 +257,9 @@ function frame(now) {
       scores.save(storage, runs);
       sound.stop();
       sound.effect(isRecord ? "record" : "over");
+      entry = ticket && { ticket: ticket.signed, log: run.log, score: run.score };
       showOver();
+      send();
     } else if (run.choices) {
       rest = 0;
       show("choosing", screens.upgrade(run));
@@ -240,11 +298,25 @@ panel.addEventListener("click", (event) => {
     setLanguage(button.dataset.language);
     showTitle();
     panel.querySelector(`[data-language=${language}]`).focus({ preventScroll: true });
-  } else if (button.dataset.tab) turnTo({ tab: button.dataset.tab, ...entry(ENTRIES[button.dataset.tab][0]) }, button);
-  else if (button.dataset.entry) turnTo(entry(button.dataset.entry), button);
+  } else if (button.dataset.tab) turnTo({ tab: button.dataset.tab, ...opened(ENTRIES[button.dataset.tab][0]) }, button);
+  else if (button.dataset.entry) turnTo(opened(button.dataset.entry), button);
   else if (button.dataset.level) turnTo({ level: Number(button.dataset.level) }, button);
   else if (button.dataset.do === "continue") togglePause();
   else if (button.dataset.do === "back") goBack();
+  else if (button.dataset.list) {
+    ({ list } = button.dataset);
+    showScores();
+    panel.querySelector(`[data-list=${list}]`).focus({ preventScroll: true });
+  } else if (button.dataset.block) {
+    if (isSure(button, t.blockSure)) tell({ block: Number(button.dataset.block) });
+  } else if (button.dataset.do === "sign-in") signIn();
+  else if (button.dataset.do === "save") {
+    if (ranking.board.me) send();
+    else signIn();
+  } else if (button.dataset.do === "sign-out") tell({ sign_out: true });
+  else if (button.dataset.do === "forget") {
+    if (isSure(button, t.forgetSure)) tell({ forget: true });
+  }
   else if (button.dataset.do === "guide" || button.dataset.do === "scores") goTo(button.dataset.do);
   else if (button.dataset.do === "title") {
     run = opening();
@@ -270,6 +342,30 @@ for (const name of ["fullscreenchange", "webkitfullscreenchange"]) {
   document.addEventListener(name, () => { if (!isFull() && state === "playing") togglePause(); });
 }
 
+/** Loads the ranking and, when the player has just signed in, sends the run that was waiting. */
+async function openRanking() {
+  const answer = new URLSearchParams(location.search).get("ranking");
+  if (answer) history.replaceState(null, "", location.pathname);
+  await ranking.load();
+  if (!answer || state !== "title") return;
+  const kept = ranking.takeKept();
+  if (answer === "refused") {
+    if (kept) ranking.keep(kept);
+    from = "title";
+    showScores(t.loginRefused);
+    return;
+  }
+  let note = "";
+  if (kept && ranking.board?.me && isWorthSending(ranking.board, kept.score)) {
+    const result = await ranking.send(kept);
+    if (result === "failed") ranking.keep(kept);
+    note = screens.sending(result, ranking.board).replace(/ <button.*/, "");
+  }
+  if (state !== "title") return;
+  from = "title";
+  showScores(note);
+}
+
 /** Goes back to a run after the page reloads by itself, as it does inside a Claude artifact. */
 function resume(saved) {
   if (saved?.log?.length) {
@@ -277,7 +373,10 @@ function resume(saved) {
     if (run.choices) show("choosing", screens.upgrade(run));
     else showPaused();
     updateHud();
-  } else showTitle();
+  } else {
+    showTitle();
+    openRanking();
+  }
   requestAnimationFrame(frame);
 }
 const hot = window.claude?.hot;

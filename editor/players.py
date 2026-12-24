@@ -1,0 +1,87 @@
+"""Who plays the game: the cookie of each player and the ticket that starts a run."""
+
+import hmac
+import json
+import os
+import re
+import secrets
+import subprocess
+from datetime import timedelta
+from pathlib import Path
+from typing import NamedTuple
+from urllib.request import Request, urlopen
+
+from session import LASTS, signature
+
+TICKET_LASTS = timedelta(days=1)
+SLACK = 5  # seconds that the clocks of the game and of the server may disagree
+NAME = r"[A-Za-z0-9_-]{1,40}"
+
+
+class Player(NamedTuple):
+    account: int
+    name: str
+
+
+def sign(kind, content):
+    # the kind keeps a signature made for one thing from being accepted as another
+    return f"{content}.{signature(f'{kind}:{content}')}"
+
+
+def read(kind, signed):
+    content, _, given = signed.rpartition(".")
+    right = signature(f"{kind}:{content}")
+    return content if hmac.compare_digest(given.encode(), right.encode()) else None
+
+
+def create_cookie(player, now):
+    if not re.fullmatch(NAME, player.name):
+        raise ValueError("this is not a GitHub name")
+    return sign("player", f"{player.account}:{player.name}:{int((now + LASTS).timestamp())}")
+
+
+def from_cookie(signed, now):
+    content = read("player", signed)
+    if content is None:
+        return None
+    account, name, end = content.split(":")
+    return Player(int(account), name) if now.timestamp() < int(end) else None
+
+
+def create_ticket(now):
+    """The server chooses the seed, so nobody can look for an easy one."""
+    seed = secrets.randbits(32)
+    return {"seed": seed, "signed": sign("ticket", f"{seed}:{int(now.timestamp())}")}
+
+
+def open_ticket(signed, now):
+    """The seed and how many seconds ago it was given."""
+    content = read("ticket", signed)
+    if content is None:
+        raise ValueError("this ticket is not from here")
+    seed, start = map(int, content.split(":"))
+    age = now.timestamp() - start
+    if age > TICKET_LASTS.total_seconds():
+        raise ValueError("this ticket is too old")
+    return seed, age
+
+
+def replay(seed, log):
+    """What the run is worth, from the same rules that the browser uses, or None if it is not valid."""
+    text = json.dumps({"seed": seed, "log": log})
+    if site := os.environ.get("VERCEL_PROJECT_PRODUCTION_URL"):
+        body = json.dumps({"text": text, "signature": signature(f"replay:{text}")}).encode()
+        request = Request(f"https://{site}/api/replay", body, {"Content-Type": "application/json"})
+        with urlopen(request, timeout=20) as answer:
+            return json.load(answer)
+    code = """
+        import { check } from "./api/replay.js";
+        import { readFileSync } from "node:fs";
+        const { seed, log } = JSON.parse(readFileSync(0, "utf8"));
+        console.log(JSON.stringify(check(seed, log)));
+    """
+    done = subprocess.run(
+        ["node", "--input-type=module", "-e", code], cwd=Path(__file__).parent,
+        input=text, capture_output=True, text=True, check=True, timeout=20,
+    )
+    return json.loads(done.stdout)

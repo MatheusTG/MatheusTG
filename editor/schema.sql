@@ -27,3 +27,24 @@ create table edits (
     duration interval not null,
     check (status <> 'live' or live_at is not null)
 );
+
+-- the ranking of the game
+
+create table players (
+    account bigint primary key,  -- the number of the GitHub account, which never changes
+    name varchar(40) not null,
+    blocked boolean not null default false,
+    sent_at timestamptz not null
+);
+
+create table scores (
+    account bigint not null references players,
+    week date not null,  -- its Monday
+    score integer not null,
+    seconds integer not null,
+    level integer not null,
+    cleaned integer not null,
+    seed bigint not null unique,  -- two accounts can't send the same run
+    sent_at timestamptz not null,
+    primary key (account, week)
+);
