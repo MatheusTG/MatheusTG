@@ -108,6 +108,8 @@ export function createBand(context, music, effects) {
     swap: (at) => tune(at, [83, 88], 0.07, { length: 0.06, volume: 0.07 }),
     blocked: (at) => tone(effects, at, { from: 1900, to: 1500, length: 0.04, volume: 0.04 }),
     explosion: (at) => noise(effects, at, { kind: "lowpass", pitch: 900, length: 0.3, volume: 0.4 }),
+    link: (at) => tone(effects, at, { shape: "triangle", from: 1200, to: 1700, length: 0.05, volume: 0.05 }),
+    burst: (at) => noise(effects, at, { kind: "lowpass", pitch: 1100, length: 0.14, volume: 0.14 }),
     wave(at) {
       tone(effects, at, { shape: "sine", from: 90, to: 420, length: 0.35, volume: 0.25 });
       noise(effects, at, { kind: "bandpass", pitch: 1500, length: 0.3, volume: 0.2 });
@@ -144,7 +146,7 @@ export function connect(context) {
 
 export const layersAt = (time) => (time < 20 ? 1 : time < 45 ? 2 : time < 120 ? 3 : 4);
 
-const GAPS = { shot: 0.09, null: 0.05, mini: 0.05, dup: 0.05, out: 0.06, cell: 0.035, blocked: 0.12, explosion: 0.09 };
+const GAPS = { shot: 0.09, null: 0.05, mini: 0.05, dup: 0.05, out: 0.06, cell: 0.035, blocked: 0.12, explosion: 0.09, link: 0.08, burst: 0.08 };
 
 export function createSound() {
   const wanted = read();

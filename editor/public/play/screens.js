@@ -1,6 +1,6 @@
 // The panels over the field, written as HTML. Only the names of the ranking come from other people.
 import { ENTRIES, maxOf } from "./guide.js";
-import { BOSSES, HEARTS, KINDS, SUPERS, TWISTS, UPGRADES } from "./rules.js";
+import { BOSSES, COMBOS, HEARTS, KINDS, SUPERS, TWISTS, UPGRADES } from "./rules.js";
 import { mine } from "./ranking.js";
 import { TEXTS, language, t } from "./texts.js";
 
@@ -17,6 +17,10 @@ const ICONS = {
   firewall: "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z",
   turbo: "M4 17a9 9 0 1 1 16 0M12 14l4-5",
   backup: "M4 12a8 8 0 1 0 3-6M7 2v4h4M12 8v4l3 2",
+  join: "M9 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12M15 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12",
+  parallel: "M4 12h4l4-6h8M8 12l4 6h8M17 3l3 3-3 3M17 15l3 3-3 3",
+  vacuum: "M12 12a2 2 0 1 1 2 2 5 5 0 1 1 3-6 8 8 0 1 1-9-4",
+  truncate: "M4 6h16M4 11h6M14 11h6M4 16h3M17 16h3M12 9v11M9 17l3 3 3-3",
   move: "M12 3v18M3 12h18M12 3 9 6M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3",
   cells: "M5 5h14v14H5zM8.5 12l2.5 2.5 4.5-5",
   chest: "M4 11h16v8H4zM4 11V9a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2M12 10v4",
@@ -48,15 +52,18 @@ export const build = (levels) => Object.entries(UPGRADES).map(([id, { name, max 
   `<li class="${levels[id] === 0 ? "none" : levels[id] === max ? "full" : ""}">${icon(id)}<span>${name}</span><div class="pips">${
     Array.from({ length: max }, (_, i) => `<i class="${i < levels[id] ? "on" : ""}"></i>`).join("")}</div></li>`).join("");
 
-/** Only the super bonuses the player already has. */
-export const supers = (owned) => Object.entries(SUPERS).filter(([id]) => owned[id]).map(([id, { name, max }]) =>
+const owned = (run) => Object.keys(COMBOS).filter((id) => run.combos[id]);
+
+/** Only the super bonuses and the combinations the player already has. */
+export const supers = (run) => Object.entries(SUPERS).filter(([id]) => run.supers[id]).map(([id, { name, max }]) =>
   `<li class="super">${icon(id)}<span>${name}</span><div class="pips">${
-    Array.from({ length: max }, (_, i) => `<i class="${i < owned[id] ? "on" : ""}"></i>`).join("")}</div></li>`).join("");
+    Array.from({ length: max }, (_, i) => `<i class="${i < run.supers[id] ? "on" : ""}"></i>`).join("")}</div></li>`).join("")
+  + owned(run).map((id) => `<li class="combo">${icon(id)}<span>${COMBOS[id].name}</span></li>`).join("");
 
 const superLevels = (run) => Object.entries(SUPERS).filter(([id]) => run.supers[id]).map(([id, { name, max }]) =>
   `<li class="super">${icon(id)}<b>${name}</b>${pips(run.supers[id], max)}<em>${value(id, run.supers[id])}</em></li>`).join("");
 
-const levels = (run) => `<ul class="levels">${superLevels(run)}${Object.entries(UPGRADES).map(([id, { name, max }]) =>
+const levels = (run) => `<ul class="levels">${owned(run).map((id) => `<li class="combo">${icon(id)}<b>${COMBOS[id].name}</b><small>${t.combos[id]}</small></li>`).join("")}${superLevels(run)}${Object.entries(UPGRADES).map(([id, { name, max }]) =>
   `<li>${icon(id)}<b>${name}</b>${pips(run.upgrades[id], max)}<em>${value(id, run.upgrades[id])}${atMax(id, run.upgrades[id])}</em></li>`).join("")}</ul>`;
 
 const sounds = ({ music, effects }) => `<button type="button" data-sound="music" aria-pressed="${music}">${t.music(music)}</button>
@@ -127,7 +134,7 @@ export const sending = (status, board, isDaily) => ({
   refused: () => t.refused,
 }[status] || String)();
 
-const nameOf = (id) => (id === "heal" ? "ROLLBACK" : (UPGRADES[id] ?? SUPERS[id])?.name ?? (t.basics[id] ?? t.enemies[id] ?? t.bosses[id] ?? t.twists[id])[0]);
+const nameOf = (id) => (id === "heal" ? "ROLLBACK" : (UPGRADES[id] ?? SUPERS[id] ?? COMBOS[id])?.name ?? (t.basics[id] ?? t.enemies[id] ?? t.bosses[id] ?? t.twists[id])[0]);
 const picture = (id) => (id in KINDS ? `<canvas width="88" height="88" data-portrait="${id}"></canvas>` : icon(id));
 
 function details(id, level) {
@@ -137,6 +144,7 @@ function details(id, level) {
     const [, text, tip] = t.enemies[id] ?? t.bosses[id], { points, from } = KINDS[id];
     return `<p>${text}</p><p class="tip">${tip}</p><p class="facts"><span>${id in t.bosses ? t.bossOf(BOSSES.indexOf(id) + 1, BOSSES.length) : from ? t.from(clock(from)) : t.start}</span><span>${(id === "lock" ? t.pointsEach : t.points)(points)}</span></p>`;
   }
+  if (id in COMBOS) return `<p>${t.combos[id]}.</p><p class="facts"><span>${t.needs(COMBOS[id].of.map(nameOf))}</span></p><p class="origin">${t.origins[id]}</p>`;
   const max = maxOf(id);
   return `<p>${(t.upgrades[id] ?? t.supers[id])[0]}.</p>
     ${max > 1 ? `<div class="steps">${Array.from({ length: max }, (_, i) => `<button type="button" data-level="${i + 1}" aria-label="${t.seeLevel(i + 1)}" aria-pressed="${i + 1 === level}">${i + 1}</button>`).join("")}</div>` : ""}
@@ -157,11 +165,16 @@ export const upgrade = (run) => `<h2>${isSuper(run) ? (run.time ? t.pickSuper : 
     if (id === "heal") {
       return card(i, id, "ROLLBACK", t.upgrades.heal[0], t.hearts(run.hearts, Math.min(HEARTS, run.hearts + 2), HEARTS));
     }
+    if (id in COMBOS) return card(i, id, COMBOS[id].name, t.combos[id], `${t.combo}: ${COMBOS[id].of.map(nameOf).join(" + ")}`, "combo");
     const { name, max } = UPGRADES[id] ?? SUPERS[id], level = run.upgrades[id] ?? run.supers[id];
-    return card(i, id, name, (t.upgrades[id] ?? t.supers[id])[0], `${pips(level, max, true)} ${level || id in UPGRADES ? `${value(id, level)} → ` : ""}${value(id, level + 1)}${atMax(id, level + 1)}`);
+    return card(i, id, name, (t.upgrades[id] ?? t.supers[id])[0], `${pips(level, max, true)} ${level || id in UPGRADES ? `${value(id, level)} → ` : ""}${value(id, level + 1)}${atMax(id, level + 1)}${hints(run, id)}`);
   }).join("")}</div>`;
 
-const card = (i, id, name, text, now) => `<button type="button" data-pick="${i}"><kbd>${i + 1}</kbd>${icon(id)}
+/** The combinations this upgrade leads to, once the player has the other half. */
+const hints = (run, id) => Object.entries(COMBOS).filter(([combo, { of }]) => of.includes(id) && !run.combos[combo] && run.upgrades[of.find((one) => one !== id)])
+  .map(([, { name, of }]) => `<em>${t.leadsTo(nameOf(of.find((one) => one !== id)), name)}</em>`).join("");
+
+const card = (i, id, name, text, now, look = "") => `<button type="button" class="${look}" data-pick="${i}"><kbd>${i + 1}</kbd>${icon(id)}
   <span><b>${name}</b><small>${text}</small><span class="now">${now}</span></span></button>`;
 
 export const paused = (run, wanted) => `<h2>${t.paused}</h2>${levels(run)}
