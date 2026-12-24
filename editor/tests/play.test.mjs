@@ -198,3 +198,24 @@ test("the next boss waits until this one is defeated", () => {
   step(run, 0, 0);
   assert.ok(run.untilBoss < untilBoss);
 });
+
+test("with the same seed, the enemies and the choices are the same however someone plays", () => {
+  const [still, moving] = [[0, 0], [16, 0]].map((move) => {
+    const run = newRun(8), met = [];
+    let last = 0;
+    while (run.time < 60) {
+      Object.assign(run, { hearts: HEARTS, xp: 0 });
+      // one of them clears the field and the other doesn't
+      if (move[0]) run.enemies = run.enemies.filter((enemy) => enemy.id > last);
+      step(run, ...move);
+      for (const enemy of run.enemies) if (enemy.id > last && enemy.kind !== "mini") met.push(enemy.kind);
+      last = run.nextId - 1;
+      run.events = [];
+    }
+    run.xp = run.need;
+    step(run, 0, 0);
+    return { met, choices: run.choices };
+  });
+  assert.ok(still.met.length > 40);
+  assert.deepEqual(still, moving);
+});

@@ -6,7 +6,7 @@ import os
 import re
 import secrets
 import subprocess
-from datetime import timedelta
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from typing import NamedTuple
 from urllib.request import Request, urlopen
@@ -54,16 +54,43 @@ def create_ticket(now):
     return {"seed": seed, "signed": sign("ticket", f"{seed}:{int(now.timestamp())}")}
 
 
+def create_daily(now):
+    """The ticket of the challenge of the day, with the same seed for everyone."""
+    day = now.date()
+    # nobody can know the seed of tomorrow without the key
+    seed = int(signature(f"day:{day}")[:8], 16)
+    tomorrow = datetime.combine(day + timedelta(days=1), time(), now.tzinfo)
+    return {
+        "seed": seed,
+        "signed": sign("daily", f"{seed}:{int(now.timestamp())}:{day}"),
+        "left": int((tomorrow - now).total_seconds()),
+    }
+
+
 def open_ticket(signed, now):
     """The seed and how many seconds ago it was given."""
-    content = read("ticket", signed)
+    seed, start = open_signed("ticket", signed).split(":")
+    return int(seed), age_of(start, now)
+
+
+def open_daily(signed, now):
+    """The same, and the day of the challenge, which may have ended during the run."""
+    seed, start, day = open_signed("daily", signed).split(":")
+    return int(seed), age_of(start, now), date.fromisoformat(day)
+
+
+def open_signed(kind, signed):
+    content = read(kind, signed)
     if content is None:
         raise ValueError("this ticket is not from here")
-    seed, start = map(int, content.split(":"))
-    age = now.timestamp() - start
+    return content
+
+
+def age_of(start, now):
+    age = now.timestamp() - int(start)
     if age > TICKET_LASTS.total_seconds():
         raise ValueError("this ticket is too old")
-    return seed, age
+    return age
 
 
 def replay(seed, log):

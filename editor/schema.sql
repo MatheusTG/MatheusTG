@@ -48,3 +48,15 @@ create table scores (
     sent_at timestamptz not null,
     primary key (account, week)
 );
+
+-- the challenge of the day, where everyone plays with the same seed
+create table daily_scores (
+    account bigint not null references players,
+    day date not null,
+    score integer not null,
+    seconds integer not null,
+    level integer not null,
+    cleaned integer not null,
+    sent_at timestamptz not null,
+    primary key (account, day)
+);

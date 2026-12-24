@@ -1,6 +1,7 @@
 // The panels over the field, written as HTML. Only the names of the ranking come from other people.
 import { ENTRIES, maxOf } from "./guide.js";
 import { BOSSES, HEARTS, KINDS, SUPERS, UPGRADES } from "./rules.js";
+import { mine } from "./ranking.js";
 import { TEXTS, language, t } from "./texts.js";
 
 const ICONS = {
@@ -20,6 +21,7 @@ const ICONS = {
   cells: "M5 5h14v14H5zM8.5 12l2.5 2.5 4.5-5",
   chest: "M4 11h16v8H4zM4 11V9a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2M12 10v4",
   scores: "M8 4h8v6a4 4 0 0 1-8 0zM8 6H4c0 4 2 5 4 5M16 6h4c0 4-2 5-4 5M12 14v5M8 20h8",
+  daily: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4",
   guide: "M12 6c-2-2-5-2-8-2v14c3 0 6 0 8 2 2-2 5-2 8-2V4c-3 0-6 0-8 2zM12 6v14",
   heal: "M12 20C2 13 4 5 9 5c2 0 3 2 3 2s1-2 3-2c5 0 7 8-3 15z",
 };
@@ -53,12 +55,12 @@ const levels = (run) => `<ul class="levels">${superLevels(run)}${Object.entries(
 const sounds = ({ music, effects }) => `<button type="button" data-sound="music" aria-pressed="${music}">${t.music(music)}</button>
   <button type="button" data-sound="effects" aria-pressed="${effects}">${t.effects(effects)}</button>`;
 
-export const title = (best) => `<h1>Data Keeper</h1>
+export const title = (best, hasDaily) => `<h1>Data Keeper</h1>
   <p>${t.slogan}</p>
   <div class="row"><button type="button" class="main" data-do="play">${t.play}</button><button type="button" data-do="full">${t.playFull}</button></div>
   <p>${t.help}</p>
   ${best ? `<p><b>${t.yourBest(best)}</b></p>` : ""}
-  <div class="menu"><button type="button" data-do="scores">${icon("scores")}${t.scores}</button><button type="button" data-do="guide">${icon("guide")}${t.guide}</button>
+  <div class="menu"><button type="button" data-do="daily"${hasDaily ? "" : " hidden"}>${icon("daily")}${t.daily}</button><button type="button" data-do="scores">${icon("scores")}${t.scores}</button><button type="button" data-do="guide">${icon("guide")}${t.guide}</button>
   <div role="group" aria-label="${t.language}">${Object.keys(TEXTS).map((one) =>
     `<button type="button" data-language="${one}" lang="${one}" aria-label="${{ en: "English", pt: "Português" }[one]}" aria-pressed="${one === language}">${one.toUpperCase()}</button>`).join("")}</div></div>`;
 
@@ -85,24 +87,24 @@ const account = ({ me }) => (me
   : `<p>${t.signInNote}</p><div class="row small"><button type="button" data-do="sign-in">${t.signIn}</button></div>`);
 
 /** Without a board, there is no server to have a ranking, only the runs of this device. */
-export const scores = ({ list, runs, latest, board, note }) => {
+export const scores = ({ list, runs, latest, board, note, left }) => {
   const isDevice = !board || list === "device";
   const rows = isDevice ? runs : board[list];
   return `${back()}<h2>${t.scores}</h2>${note ? `<p class="tip">${note}</p>` : ""}
-  ${board ? `<div class="tabs">${["all", "week", "device"].map((one) => `<button type="button" data-list="${one}" aria-pressed="${one === list}">${t.lists[one]}</button>`).join("")}</div>` : ""}
-  <p>${rows.length ? t.scoresNote[isDevice ? "device" : list] : isDevice ? t.noScores : t.noRanking}</p>
+  ${board ? `<div class="tabs">${["today", "all", "week", "device"].map((one) => `<button type="button" data-list="${one}" aria-pressed="${one === list}">${t.lists[one]}</button>`).join("")}</div>` : ""}
+  <p>${rows.length ? t.scoresNote[isDevice ? "device" : list] : isDevice ? t.noScores : t.noRanking}${isDevice || list !== "today" ? "" : `<br>${t.nextDaily(Math.floor(left / 3600), Math.floor((left % 3600) / 60))}`}</p>
   ${rows.length ? (isDevice ? deviceTable(rows, latest) : rankingTable(rows)) : ""}
-  <div class="row"><button type="button" class="main" data-do="play">${t.play}</button></div>
+  <div class="row"><button type="button" class="main" data-do="${!isDevice && list === "today" ? "daily" : "play"}">${t.play}</button></div>
   ${isDevice ? "" : account(board)}`;
 };
 
 /** What happened to the run that has just ended, on its way to the ranking. */
-export const sending = (status, board) => ({
+export const sending = (status, board, isDaily) => ({
   none: "",
   offer: () => `<button type="button" data-do="save">${t.saveRun}</button><small>${t.signInNote}</small>`,
   sending: () => t.sending,
-  sent: () => t.sent(board.all.find((row) => row.mine)?.place),
-  notBest: () => t.notBest(board.week.find((row) => row.mine)?.score),
+  sent: () => (isDaily ? (mine(board, "today") ? t.sentToday(mine(board, "today").place) : t.sentYesterday) : t.sent(mine(board, "all")?.place)),
+  notBest: () => (isDaily ? t.notBestToday(mine(board, "today")?.score) : t.notBest(mine(board, "week")?.score)),
   failed: () => `${t.failed} <button type="button" data-do="save">${t.tryAgain}</button>`,
   changed: () => t.changed,
   refused: () => t.refused,

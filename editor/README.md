@@ -33,7 +33,8 @@ is on air and restarts the clock; when the time is up, the owner's version comes
 - `api/scores.py`: the ranking of the game. The server chooses the seed of each run, and a score only
   counts after `api/replay.js` plays the run again with the rules of the game
 - `players.py` and `ranking.py`: who plays, with a GitHub account, and the best run of each player in
-  each week. The `ranking` piece shows the first five in the profile. The owner can remove a player, in the scores of the game
+  each week. The `ranking` piece shows the first five in the profile. In the
+  challenge of the day everyone gets the same seed, with a ranking of its own. The owner can remove a player, in the scores of the game
 - `package.json`: tells Node how to read the JavaScript files; nothing is installed
 - `web.py`: what the addresses share
 - `public/`: the page of the editor, for visitors and for the owner, who can see how an edit would

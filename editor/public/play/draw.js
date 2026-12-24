@@ -114,7 +114,7 @@ export function createField(canvas) {
         x.textAlign = "center";
         x.font = `700 22px ${FONT}`;
         x.fillStyle = YELLOW;
-        x.fillText(warningText, width / 2, 122);
+        x.fillText(warningText, width / 2, 130);
       }
     }
     if (stick) drawStick(x, stick);

@@ -157,3 +157,52 @@ def test_only_names_that_github_allows(monkeypatch):
     for name in ("<b>x</b>", "a:b", ""):
         with pytest.raises(ValueError):
             players.create_cookie(Player(1, name), NOW)
+
+
+def daily(run, day, age=3600):
+    start = int((datetime.now(UTC) - timedelta(seconds=age)).timestamp())
+    signed = players.sign("daily", f"{run['seed']}:{start}:{day}")
+    return {"daily": signed, "log": run["log"], "score": run["score"]}
+
+
+def test_everyone_gets_the_same_challenge_until_the_day_ends(monkeypatch):
+    monkeypatch.setenv("SESSION_KEY", "session key")
+    morning = datetime(2026, 1, 5, 1, tzinfo=UTC)
+    first, second = (players.create_daily(morning + timedelta(hours=h)) for h in (0, 22))
+    assert first["seed"] == second["seed"] < 2**32
+    assert (first["left"], second["left"]) == (23 * 3600, 3600)
+    assert players.create_daily(morning + timedelta(hours=23))["seed"] != first["seed"]
+    seed, age, day = players.open_daily(first["signed"], morning + timedelta(minutes=5))
+    assert (seed, age, day.isoformat()) == (first["seed"], 300, "2026-01-05")
+
+
+def test_the_challenge_has_a_ranking_of_its_own(url, runs):
+    today = datetime.now(UTC).date()
+    for player in (ANA, BIA):  # the same seed for both
+        assert ask(url, "POST", daily(runs[0], today), **signed_in(player))[0] == 200
+    board = ask(url)[1]
+    assert [row["name"] for row in board["today"]] == ["ana", "bia"]
+    assert board["all"] == board["week"] == []
+
+
+def test_a_run_that_ends_after_midnight_counts_for_the_day_it_started(url, runs):
+    yesterday = datetime.now(UTC).date() - timedelta(days=1)
+    status, board = ask(url, "POST", daily(runs[0], yesterday), **signed_in(ANA))
+    assert (status, board["today"]) == (200, [])
+
+
+def test_a_ticket_of_one_kind_is_refused_as_the_other(url, runs):
+    today = datetime.now(UTC).date()
+    swapped = {"ticket": daily(runs[0], today)["daily"], "log": runs[0]["log"], "score": 1}
+    assert ask(url, "POST", swapped, **signed_in(ANA))[0] == 400
+
+
+def test_the_best_run_of_the_day_and_erasing_it(db):
+    day = NOW.date()
+    add(db, ANA, 1)
+    for score in (50, 90, 70):
+        result = {"score": score, "seconds": 60, "level": 3, "cleaned": 9}
+        ranking.save_daily(db, ANA, day, result, NOW)
+    assert [row["score"] for row in ranking.best_of_day(db, day)] == [90]
+    ranking.forget(db, ANA.account)
+    assert ranking.best_of_day(db, day) == []

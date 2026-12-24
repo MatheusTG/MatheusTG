@@ -4,7 +4,7 @@ import { createRanking, isWorthSending } from "../public/play/ranking.js";
 import * as screens from "../public/play/screens.js";
 
 const row = (more) => ({ place: 1, name: "ana", score: 90, seconds: 61, level: 3, mine: false, ...more });
-const board = (more) => ({ me: "ana", ticket: { seed: 5, signed: "5:1.x" }, all: [row()], week: [row()], ...more });
+const board = (more) => ({ me: "ana", ticket: { seed: 5, signed: "5:1.x" }, daily: { seed: 9, signed: "9:1.x", left: 3700 }, today: [], all: [row()], week: [row()], ...more });
 const answer = (status, content) => async () => ({ ok: status === 200, status, json: async () => content });
 
 test("each ticket is for one run", async () => {
@@ -42,9 +42,9 @@ test("a run waits while the player signs in, and only once", () => {
 
 test("only a run better than the best of the week goes to the ranking", () => {
   const mine = board({ week: [row({ mine: true })] });
-  assert.equal(isWorthSending(mine, 90), false);
-  assert.equal(isWorthSending(mine, 91), true);
-  assert.equal(isWorthSending(board(), 1), true);
+  assert.equal(isWorthSending(mine, { score: 90 }), false);
+  assert.equal(isWorthSending(mine, { score: 91 }), true);
+  assert.equal(isWorthSending(board(), { score: 1 }), true);
 });
 
 test("a name can't become part of the page", () => {
@@ -56,4 +56,20 @@ test("only the owner sees the buttons that remove a player", () => {
   const show = (all) => screens.scores({ list: "all", runs: [], latest: null, board: board({ all }) });
   assert.doesNotMatch(show([row()]), /data-block/);
   assert.match(show([row({ account: 12 })]), /data-block="12"/);
+});
+
+test("the daily challenge has its own list and ends when the day does", async () => {
+  const today = [row({ mine: true, place: 2, score: 40 })];
+  assert.equal(isWorthSending(board({ today }), { daily: "x", score: 41 }), true);
+  assert.equal(isWorthSending(board({ today }), { daily: "x", score: 40 }), false);
+  assert.match(screens.sending("sent", board({ today }), true), /number 2 in today/);
+  assert.match(screens.sending("sent", board(), true), /yesterday/);
+  assert.match(screens.scores({ list: "today", runs: [], latest: null, board: board({ today }), left: 3700 }), /in 1 h 1 min[^]*data-do="daily"/);
+  const ranking = createRanking(null, answer(200, board()));
+  assert.equal(ranking.daily, null);
+  await ranking.load();
+  assert.equal(ranking.daily.seed, 9);
+  const late = createRanking(null, answer(200, board({ daily: { seed: 9, signed: "", left: 0 } })));
+  await late.load();
+  assert.equal(late.daily, null);
 });

@@ -80,6 +80,10 @@ function random(run) {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
+/** Draws that depend only on the seed and on what they are for, whatever the player has done until then. */
+const drawsFor = (run, purpose, number) => ({ dice: Math.imul(run.seed ^ Math.imul(number * 8 + purpose, 0x9e3779b1), 0x85ebca6b) >>> 0 });
+const ENEMY = 1, BOSS = 2, LEVEL = 3, CHEST = 4;
+
 export function newRun(seed) {
   return {
     seed, dice: seed >>> 0, log: [], events: [],
@@ -87,7 +91,7 @@ export function newRun(seed) {
     x: 0, y: 0, face: 1, moving: false, hearts: HEARTS, safe: 0,
     level: 1, xp: 0, need: 4, choices: null,
     upgrades: Object.fromEntries(Object.keys(UPGRADES).map((id) => [id, 0])),
-    enemies: [], shots: [], cells: [], nextId: 1,
+    enemies: [], shots: [], cells: [], nextId: 1, arrivals: 0, opened: 0,
     untilShot: 0.4, untilEnemy: 0.5, untilBoss: BEFORE_BOSS[0],
     bosses: 0, calm: 0, bullets: [], zones: [], chests: [], replicas: [],
     supers: Object.fromEntries(Object.keys(SUPERS).map((id) => [id, 0])),
@@ -118,8 +122,8 @@ export function addEnemy(run, kind, x, y) {
   return enemy;
 }
 
-function addFarAway(run, kind, distance) {
-  const angle = random(run) * TAU;
+function addFarAway(run, kind, distance, draws) {
+  const angle = random(draws) * TAU;
   addEnemy(run, kind, run.x + cos(angle) * distance, run.y + sin(angle) * distance);
 }
 
@@ -211,9 +215,10 @@ function callEnemies(run) {
   run.untilEnemy -= DT;
   if (run.untilEnemy <= 0) {
     run.untilEnemy = Math.max(0.2, 1.15 - run.time * 0.0038) * (run.calm > 0 ? 1.6 : 1);
-    const luck = random(run);
+    const draws = drawsFor(run, ENEMY, run.arrivals++);
+    const luck = random(draws);
     const kind = run.time > KINDS.out.from && luck < 0.2 ? "out" : run.time > KINDS.dup.from && luck < 0.48 ? "dup" : "null";
-    if (run.enemies.length < 130) addFarAway(run, kind, 455);
+    if (run.enemies.length < 130) addFarAway(run, kind, 455, draws);
   }
   if (!run.enemies.some((enemy) => enemy.lap)) run.untilBoss -= DT;
   if (run.untilBoss <= 0) {
@@ -228,7 +233,7 @@ function callBoss(run) {
   const kind = BOSSES[run.bosses % BOSSES.length];
   const lap = Math.floor(run.bosses / BOSSES.length) + 1;
   run.bosses++;
-  const angle = random(run) * TAU;
+  const angle = random(drawsFor(run, BOSS, run.bosses)) * TAU;
   const x = run.x + cos(angle) * 480, y = run.y + sin(angle) * 480;
   const parts = [addEnemy(run, kind, x, y)];
   if (kind === "lock") {
@@ -424,7 +429,7 @@ function openChests(run) {
   run.chests = run.chests.filter((one) => one !== chest);
   run.score += 100;
   run.events.push({ type: "chest", x: chest.x, y: chest.y });
-  const choices = pickThree(run, Object.keys(SUPERS).filter((id) => run.supers[id] < SUPERS[id].max));
+  const choices = pickThree(drawsFor(run, CHEST, run.opened++), Object.keys(SUPERS).filter((id) => run.supers[id] < SUPERS[id].max));
   if (choices.length) run.choices = choices;
   else {
     run.hearts = HEARTS;
@@ -432,9 +437,9 @@ function openChests(run) {
   }
 }
 
-function pickThree(run, open) {
+function pickThree(draws, open) {
   const choices = [];
-  while (choices.length < 3 && open.length) choices.push(open.splice(Math.floor(random(run) * open.length), 1)[0]);
+  while (choices.length < 3 && open.length) choices.push(open.splice(Math.floor(random(draws) * open.length), 1)[0]);
   return choices;
 }
 
@@ -583,7 +588,7 @@ function levelUp(run) {
   run.events.push({ type: "level", x: run.x, y: run.y });
   const open = Object.keys(UPGRADES).filter((id) => run.upgrades[id] < UPGRADES[id].max);
   if (run.hearts < HEARTS - 1) open.push("heal");
-  const choices = pickThree(run, open);
+  const choices = pickThree(drawsFor(run, LEVEL, run.level), open);
   if (choices.length) run.choices = choices;
 }
 

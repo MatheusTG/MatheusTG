@@ -32,6 +32,7 @@ let demo = null;
 const ranking = createRanking(storage);
 let list = "all"; // which scores to show
 let ticket = null; // of this run
+let isDaily = false; // whether this run is the challenge of the day
 let entry = null; // what goes to the ranking when this run ends
 let status = "none"; // how sending it is going
 
@@ -68,7 +69,8 @@ function show(next, html = "") {
 }
 
 function start() {
-  ticket = ranking.takeTicket();
+  ticket = isDaily ? ranking.daily : ranking.takeTicket();
+  $("mode").textContent = isDaily ? t.daily : "";
   run = newRun(ticket?.seed ?? crypto.getRandomValues(new Uint32Array(1))[0]);
   entry = null;
   status = "none";
@@ -78,6 +80,13 @@ function start() {
   sound.start();
 }
 
+async function startDaily() {
+  if (!ranking.daily) await ranking.load(); // a new day has started since the page opened
+  if (!ranking.daily || state === "playing") return;
+  isDaily = true;
+  start();
+}
+
 function showPaused() {
   show("paused", screens.paused(run, sound.wanted));
 }
@@ -85,7 +94,7 @@ function showPaused() {
 const best = () => runs[0]?.score ?? 0;
 
 function showTitle() {
-  show("title", screens.title(best()));
+  show("title", screens.title(best(), Boolean(ranking.board)));
   if (!canFill) panel.querySelector("[data-do=full]").hidden = true;
 }
 
@@ -95,11 +104,11 @@ function showOver() {
 }
 
 function showSending() {
-  if (state === "over") $("sending").innerHTML = screens.sending(status, ranking.board);
+  if (state === "over") $("sending").innerHTML = screens.sending(status, ranking.board, isDaily);
 }
 
 function showScores(note = "") {
-  show("scores", screens.scores({ list, runs, latest: from === "over" ? latest : null, board: ranking.board, note }));
+  show("scores", screens.scores({ list, runs, latest: from === "over" ? latest : null, board: ranking.board, note, left: ranking.left }));
 }
 
 /** After a run ends, or when the player comes back from GitHub. */
@@ -107,7 +116,7 @@ async function send() {
   const sent = entry;
   if (!sent || !ranking.board) return;
   if (!ranking.board.me) status = "offer";
-  else if (!isWorthSending(ranking.board, sent.score)) status = "notBest";
+  else if (!isWorthSending(ranking.board, sent)) status = "notBest";
   else {
     status = "sending";
     showSending();
@@ -257,7 +266,7 @@ function frame(now) {
       scores.save(storage, runs);
       sound.stop();
       sound.effect(isRecord ? "record" : "over");
-      entry = ticket && { ticket: ticket.signed, log: run.log, score: run.score };
+      entry = ticket && { [isDaily ? "daily" : "ticket"]: ticket.signed, log: run.log, score: run.score };
       showOver();
       send();
     } else if (run.choices) {
@@ -322,7 +331,14 @@ panel.addEventListener("click", (event) => {
     run = opening();
     showTitle();
   }
+  else if (button.dataset.do === "daily") startDaily();
   else {
+    // playing again and restarting keep the kind of run
+    if (state === "title" || state === "scores") isDaily = false;
+    if (isDaily) {
+      startDaily();
+      return;
+    }
     if (button.dataset.do === "full" && canFill && !isFull()) toggleFull();
     start();
   }
@@ -347,6 +363,7 @@ async function openRanking() {
   const answer = new URLSearchParams(location.search).get("ranking");
   if (answer) history.replaceState(null, "", location.pathname);
   await ranking.load();
+  if (state === "title") panel.querySelector("[data-do=daily]").hidden = !ranking.board;
   if (!answer || state !== "title") return;
   const kept = ranking.takeKept();
   if (answer === "refused") {
@@ -356,10 +373,11 @@ async function openRanking() {
     return;
   }
   let note = "";
-  if (kept && ranking.board?.me && isWorthSending(ranking.board, kept.score)) {
+  if (kept?.daily) list = "today";
+  if (kept && ranking.board?.me && isWorthSending(ranking.board, kept)) {
     const result = await ranking.send(kept);
     if (result === "failed") ranking.keep(kept);
-    note = screens.sending(result, ranking.board).replace(/ <button.*/, "");
+    note = screens.sending(result, ranking.board, Boolean(kept.daily)).replace(/ <button.*/, "");
   }
   if (state !== "title") return;
   from = "title";
