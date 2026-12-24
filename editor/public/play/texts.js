@@ -1,0 +1,198 @@
+// Everything the player reads, in each language. The names of the upgrades are the same in both.
+
+const en = {
+  profile: "← GitHub profile", profileLabel: "Back to the GitHub profile",
+  field: "Game field", pauseLabel: "Pause (P)", fullLabel: "Full screen (F)",
+  soundOn: "Turn the sound on (M)", soundOff: "Turn the sound off (M)",
+  noFull: "Full screen is not available here.",
+  slogan: "Clean the dirty data. Survive as long as you can.",
+  play: "Play", playFull: "Play full screen", again: "Play again", restart: "Restart",
+  resume: "Continue", back: "← Back", menu: "Main menu", language: "Language",
+  help: "Walk with WASD or the arrows, or drag your finger. The robot shoots by itself. Pick up clean cells to level up.",
+  yourBest: (score) => `Your best: ${score}`,
+  level: (level) => `Level ${level}`,
+  levelOf: (level, max) => `Level ${level} of ${max}`,
+  pickUpgrade: (level) => `Level ${level}: pick an upgrade`,
+  pickSuper: "Boss chest: pick a super bonus",
+  hearts: (before, after, max) => `${before} → ${after} of ${max} hearts`,
+  max: "max", paused: "Paused", upgradesLabel: "Upgrades", supersLabel: "Super bonuses",
+  music: (isOn) => `Music: ${isOn ? "on" : "off"}`,
+  effects: (isOn) => `Effects: ${isOn ? "on" : "off"}`,
+  record: "New best!", over: "The data got you",
+  summary: (level, cleaned, time) => `Level ${level}, ${cleaned} dirty values cleaned in ${time}.`,
+  bestIs: (score) => `Your best is ${score}.`,
+  incoming: (name) => `${name} incoming!`,
+
+  scores: "Scores", scoresNote: "Your 10 best runs on this device.",
+  noScores: "No runs yet. Play one and it shows up here.",
+  columns: { score: "Score", time: "Time", level: "Level", cleaned: "Cleaned", date: "Date" },
+
+  guide: "Guide",
+  tabs: { basics: "Basics", enemies: "Enemies", bosses: "Bosses", upgrades: "Upgrades", supers: "Super bonuses" },
+  about: {
+    basics: "What you need to know before the first run.",
+    enemies: "They get faster and tougher as time goes by.",
+    bosses: "A new one every 75 seconds. After the fourth they come back stronger.",
+    upgrades: "Each new level lets you pick one of three.",
+    supers: "A defeated boss leaves a chest, where you pick one of up to three.",
+  },
+  points: (points) => `${points} points`,
+  pointsEach: (points) => `${points} points for each padlock`,
+  from: (time) => `From ${time}`,
+  start: "From the start",
+  seeLevel: (level) => `See level ${level}`,
+  basics: {
+    move: ["Walk", "Use WASD, the arrows or your finger. The robot shoots the closest enemy by itself, so your job is to stay out of the way."],
+    cells: ["Clean cells", "Most enemies leave one when they are cleaned. Get close to pick them up: they fill the bar at the bottom and take you to the next level."],
+    hearts: ["Hearts", "You have 5. Each hit takes one, and the robot blinks for a moment while nothing can hurt it. The run ends when they are all gone."],
+    chest: ["Boss chest", "Bosses drop it. Walk to it to pick a super bonus. If it is out of sight, a yellow arrow shows the way."],
+  },
+  enemies: {
+    null: ["NULL", "An empty value: nobody knows what should be there. It walks straight to you.", "Easy alone, dangerous in groups. Keep moving so they don't surround you."],
+    dup: ["Duplicate", "The same record saved twice. When you clean it, it splits into two small and fast copies.", "Clean it from far away, so there is time to deal with the copies."],
+    out: ["Outlier", "A value far away from all the others. It stops, turns yellow and rushes in a straight line.", "When it turns yellow, step to the side: it can't turn while it rushes."],
+  },
+  bosses: {
+    boss: ["Corrupted Table", "A whole table gone bad: big, slow and always after you.", "Walk in wide circles around it and watch the small enemies."],
+    loop: ["Infinite Loop", "A program that never stops. It circles around you and shoots, first at you and then everywhere.", "Look for the gaps between the bullets and go through them."],
+    lock: ["Deadlock", "Two processes, each waiting for the other. The chain between them hurts, and only the open yellow padlock takes damage.", "They swap every 3 seconds. Stay away from the chain, which keeps turning."],
+    fork: ["Fork Bomb", "A program that copies itself until the computer stops. It marks the floor before each explosion and lets out 2, 4 and 8 copies as it gets hurt.", "Leave the red circles before they fill up."],
+  },
+  upgrades: {
+    rate: ["Shoot faster", (n) => `${n.toFixed(1)} shots/s`],
+    multi: ["More shots at once", (n) => `${n} at once`],
+    pierce: ["Shots go through enemies", (n) => `hits ${n}`],
+    dmg: ["Stronger shots", (n) => `${n} damage`],
+    speed: ["Move faster", (n) => `${n}% speed`],
+    orbit: ["Spinning shields", (n) => (n === 1 ? "1 shield" : `${n} shields`)],
+    magnet: ["Collect from farther away", (n) => `${n}% reach`],
+    heal: ["Recover hearts", () => "+2 hearts"],
+  },
+  supers: {
+    replica: ["Another robot shoots with you", (n) => (n === 1 ? "1 robot" : `${n} robots`)],
+    collector: ["A blast wipes out what is near you", (n) => (n ? `every ${n} s` : "none")],
+    firewall: ["Blocks a hit, then charges again", (n) => (n ? `charges in ${n} s` : "none")],
+    turbo: ["5 seconds of double fire", (n) => (n ? `every ${n} s` : "none")],
+    backup: ["Brings you back once, with 3 hearts", (n) => (n ? "ready" : "none")],
+  },
+  // where each name comes from
+  origins: {
+    rate: "A fast query brings its answer sooner.",
+    multi: "In SQL, UNION puts the results of several queries together.",
+    pierce: "In SQL, CASCADE carries a change on to every row that depends on it.",
+    dmg: "In SQL, DELETE removes rows from a table.",
+    speed: "In a database, an INDEX is the shortcut that finds rows quickly.",
+    orbit: "In a database, a TRIGGER runs by itself when something happens to a table.",
+    magnet: "In SQL, FETCH brings the rows of a result to you.",
+    heal: "In SQL, ROLLBACK undoes what went wrong. It only shows up when you are missing two hearts or more.",
+    replica: "A replica is a copy of a database that shares its work.",
+    collector: "In programming, it cleans the memory that nobody uses anymore.",
+    firewall: "On a network, it stops what should not come in.",
+    turbo: "Overclocking makes a chip run faster than it was made to.",
+    backup: "A backup is the copy that saves you when everything goes wrong.",
+  },
+};
+
+const pt = {
+  profile: "← Perfil no GitHub", profileLabel: "Voltar ao perfil no GitHub",
+  field: "Campo do jogo", pauseLabel: "Pausar (P)", fullLabel: "Tela cheia (F)",
+  soundOn: "Ligar o som (M)", soundOff: "Desligar o som (M)",
+  noFull: "A tela cheia não está disponível aqui.",
+  slogan: "Limpe os dados sujos. Sobreviva o quanto puder.",
+  play: "Jogar", playFull: "Jogar em tela cheia", again: "Jogar de novo", restart: "Recomeçar",
+  resume: "Continuar", back: "← Voltar", menu: "Tela inicial", language: "Idioma",
+  help: "Ande com WASD ou as setas, ou arraste o dedo. O robô atira sozinho. Recolha células limpas para subir de nível.",
+  yourBest: (score) => `Seu recorde: ${score}`,
+  level: (level) => `Nível ${level}`,
+  levelOf: (level, max) => `Nível ${level} de ${max}`,
+  pickUpgrade: (level) => `Nível ${level}: escolha uma melhoria`,
+  pickSuper: "Baú do chefe: escolha um super bônus",
+  hearts: (before, after, max) => `${before} → ${after} de ${max} corações`,
+  max: "máx.", paused: "Pausado", upgradesLabel: "Melhorias", supersLabel: "Super bônus",
+  music: (isOn) => `Música: ${isOn ? "ligada" : "desligada"}`,
+  effects: (isOn) => `Efeitos: ${isOn ? "ligados" : "desligados"}`,
+  record: "Novo recorde!", over: "Os dados venceram",
+  summary: (level, cleaned, time) => `Nível ${level}, ${cleaned} dados sujos limpos em ${time}.`,
+  bestIs: (score) => `Seu recorde é ${score}.`,
+  incoming: (name) => `${name} chegando!`,
+
+  scores: "Placar", scoresNote: "Suas 10 melhores partidas neste aparelho.",
+  noScores: "Nenhuma partida ainda. Jogue uma e ela aparece aqui.",
+  columns: { score: "Pontos", time: "Tempo", level: "Nível", cleaned: "Limpos", date: "Data" },
+
+  guide: "Guia",
+  tabs: { basics: "Básico", enemies: "Inimigos", bosses: "Chefes", upgrades: "Melhorias", supers: "Super bônus" },
+  about: {
+    basics: "O que você precisa saber antes da primeira partida.",
+    enemies: "Eles ficam mais rápidos e resistentes com o tempo.",
+    bosses: "Um novo a cada 75 segundos. Depois do quarto, eles voltam mais fortes.",
+    upgrades: "A cada novo nível, você escolhe uma entre três.",
+    supers: "O chefe derrotado deixa um baú, onde você escolhe um entre até três.",
+  },
+  points: (points) => `${points} pontos`,
+  pointsEach: (points) => `${points} pontos por cadeado`,
+  from: (time) => `A partir de ${time}`,
+  start: "Desde o início",
+  seeLevel: (level) => `Ver o nível ${level}`,
+  basics: {
+    move: ["Andar", "Use WASD, as setas ou o dedo. O robô atira sozinho no inimigo mais próximo, então o seu trabalho é não ser atingido."],
+    cells: ["Células limpas", "Quase todo inimigo deixa uma ao ser limpo. Chegue perto para recolher: elas enchem a barra de baixo e levam você ao próximo nível."],
+    hearts: ["Corações", "Você tem 5. Cada golpe tira um, e o robô pisca por um momento em que nada o atinge. A partida acaba quando todos somem."],
+    chest: ["Baú do chefe", "Os chefes deixam um. Ande até ele para escolher um super bônus. Se ele estiver fora da tela, uma seta amarela mostra o caminho."],
+  },
+  enemies: {
+    null: ["NULL", "Um valor vazio: ninguém sabe o que deveria estar ali. Anda direto até você.", "Sozinho é fácil, em grupo é perigoso. Não pare, para não ser cercado."],
+    dup: ["Duplicata", "O mesmo registro salvo duas vezes. Ao ser limpa, ela se divide em duas cópias pequenas e rápidas.", "Limpe de longe, para dar tempo de cuidar das cópias."],
+    out: ["Outlier", "Um valor muito distante dos outros. Ele para, fica amarelo e dispara em linha reta.", "Quando ficar amarelo, saia para o lado: ele não faz curva na arrancada."],
+  },
+  bosses: {
+    boss: ["Tabela Corrompida", "Uma tabela inteira estragada: grande, lenta e sempre atrás de você.", "Ande em círculos grandes ao redor dela e cuidado com os inimigos pequenos."],
+    loop: ["Loop Infinito", "Um programa que nunca para. Gira ao seu redor e atira, ora em você, ora para todos os lados.", "Procure os espaços entre as balas e passe por eles."],
+    lock: ["Deadlock", "Dois processos, cada um esperando o outro. A corrente entre eles machuca, e só o cadeado aberto, amarelo, leva dano.", "Eles se alternam a cada 3 segundos. Fique longe da corrente, que não para de girar."],
+    fork: ["Fork Bomb", "Um programa que se copia até travar o computador. Marca o chão antes de cada explosão e solta 2, 4 e 8 cópias conforme perde vida.", "Saia dos círculos vermelhos antes que eles se encham."],
+  },
+  upgrades: {
+    rate: ["Atira mais rápido", (n) => `${n.toFixed(1).replace(".", ",")} tiros/s`],
+    multi: ["Mais tiros de uma vez", (n) => (n === 1 ? "1 tiro" : `${n} tiros`)],
+    pierce: ["Os tiros atravessam inimigos", (n) => `acerta ${n}`],
+    dmg: ["Tiros mais fortes", (n) => `${n} de dano`],
+    speed: ["Anda mais rápido", (n) => `${n}% de velocidade`],
+    orbit: ["Escudos giratórios", (n) => (n === 1 ? "1 escudo" : `${n} escudos`)],
+    magnet: ["Recolhe de mais longe", (n) => `${n}% de alcance`],
+    heal: ["Recupera corações", () => "+2 corações"],
+  },
+  supers: {
+    replica: ["Outro robô atira com você", (n) => (n === 1 ? "1 robô" : `${n} robôs`)],
+    collector: ["Uma explosão limpa o que está perto de você", (n) => (n ? `a cada ${n} s` : "nada")],
+    firewall: ["Bloqueia um golpe e depois recarrega", (n) => (n ? `recarrega em ${n} s` : "nada")],
+    turbo: ["5 segundos de tiro em dobro", (n) => (n ? `a cada ${n} s` : "nada")],
+    backup: ["Traz você de volta uma vez, com 3 corações", (n) => (n ? "pronto" : "nada")],
+  },
+  origins: {
+    rate: "Uma consulta rápida traz a resposta antes.",
+    multi: "Em SQL, UNION junta os resultados de várias consultas.",
+    pierce: "Em SQL, CASCADE leva uma mudança a todas as linhas que dependem dela.",
+    dmg: "Em SQL, DELETE apaga linhas de uma tabela.",
+    speed: "Num banco de dados, INDEX é o atalho que encontra as linhas depressa.",
+    orbit: "Num banco de dados, um TRIGGER roda sozinho quando algo acontece na tabela.",
+    magnet: "Em SQL, FETCH traz até você as linhas de um resultado.",
+    heal: "Em SQL, ROLLBACK desfaz o que deu errado. Só aparece quando faltam dois corações ou mais.",
+    replica: "Uma réplica é a cópia de um banco de dados que divide o trabalho com ele.",
+    collector: "Na programação, ele limpa a memória que ninguém usa mais.",
+    firewall: "Numa rede, ele barra o que não deve entrar.",
+    turbo: "Overclock é fazer um chip trabalhar mais rápido do que o previsto.",
+    backup: "Backup é a cópia que salva você quando tudo dá errado.",
+  },
+};
+
+export const TEXTS = { en, pt };
+export let language = "en";
+export let t = en;
+
+export function speak(chosen) {
+  language = chosen in TEXTS ? chosen : "en";
+  t = TEXTS[language];
+}
+
+/** A boss that came back is a new version of itself. */
+export const bossName = (kind, lap) => t.bosses[kind][0] + (lap > 1 ? ` v${lap}` : "");

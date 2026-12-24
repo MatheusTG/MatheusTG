@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { BOSSES, HEARTS, SUPERS, UPGRADES, autopilot, choose, newRun, replay, step } from "../public/play/rules.js";
+import { ENTRIES, maxOf } from "../public/play/guide.js";
+import { BOSSES, HEARTS, KINDS, SUPERS, UPGRADES, autopilot, choose, newRun, replay, step } from "../public/play/rules.js";
+import * as scores from "../public/play/scores.js";
+import * as screens from "../public/play/screens.js";
+import { TEXTS, bossName, speak } from "../public/play/texts.js";
 
 function play(seed, limit = 1200) {
   const run = newRun(seed);
@@ -67,8 +71,11 @@ function facing(number) {
 }
 
 test("the bosses come in order and start again as a new version", () => {
-  const titles = [0, 1, 2, 3, 4].map((number) => facing(number).enemies[0].title);
-  assert.deepEqual(titles, [...BOSSES.map(([, name]) => name), "Corrupted Table v2"]);
+  const titles = [0, 1, 2, 3, 4].map((number) => {
+    const [{ kind, lap }] = facing(number).enemies;
+    return bossName(kind, lap);
+  });
+  assert.deepEqual(titles, ["Corrupted Table", "Infinite Loop", "Deadlock", "Fork Bomb", "Corrupted Table v2"]);
 });
 
 test("only the open padlock of Deadlock takes damage, and the chest comes after both", () => {
@@ -111,4 +118,47 @@ test("FIREWALL blocks a hit and BACKUP brings the robot back once", () => {
   run.hearts = 1;
   explode();
   assert.ok(run.over);
+});
+
+/** The path of every text, with what it is. */
+const shape = (value, path = "") =>
+  value && typeof value === "object" ? Object.entries(value).flatMap(([key, inner]) => shape(inner, `${path}.${key}`)) : [`${path}: ${typeof value}`];
+
+test("both languages have the same texts", () => {
+  assert.deepEqual(shape(TEXTS.pt), shape(TEXTS.en));
+});
+
+test("the guide shows everything in the game, in each language and at each level", () => {
+  const { basics, enemies, bosses, upgrades, supers } = ENTRIES;
+  assert.deepEqual([...enemies, ...bosses, "mini"].sort(), Object.keys(KINDS).sort());
+  assert.deepEqual([...upgrades, ...supers].sort(), [...Object.keys(UPGRADES), ...Object.keys(SUPERS), "heal"].sort());
+  assert.ok(basics.length);
+  for (const language of Object.keys(TEXTS)) {
+    speak(language);
+    for (const [tab, ids] of Object.entries(ENTRIES)) {
+      for (const id of ids) {
+        for (let level = Math.min(1, maxOf(id)); level <= maxOf(id); level++) {
+          assert.doesNotMatch(screens.guide({ tab, id, level }), /undefined|NaN|=>/, `${language} ${id} ${level}`);
+        }
+      }
+    }
+  }
+  speak("en");
+});
+
+const storageWith = (saved) => ({ getItem: (key) => saved[key] ?? null, setItem: (key, value) => { saved[key] = value; } });
+
+test("the scores keep the ten best runs, from the best to the worst", () => {
+  const saved = {};
+  let runs = [];
+  for (const score of [50, 120, 10, 90, 70, 30, 60, 80, 20, 40, 110, 100]) runs = scores.add(runs, { score, time: 61, level: 2, cleaned: 5, date: 1 });
+  scores.save(storageWith(saved), runs);
+  assert.deepEqual(scores.read(storageWith(saved)), runs);
+  assert.deepEqual(runs.map((run) => run.score), [120, 110, 100, 90, 80, 70, 60, 50, 40, 30]);
+});
+
+test("the scores start from the record of the previous version, and survive what can't be read", () => {
+  assert.equal(scores.read(storageWith({ "data-keeper-best": "900" }))[0].score, 900);
+  assert.deepEqual(scores.read(storageWith({ "data-keeper-runs": "{oops" })), []);
+  assert.deepEqual(scores.read(null), []);
 });

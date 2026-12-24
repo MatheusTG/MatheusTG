@@ -1,5 +1,7 @@
 // The panels over the field, written as HTML. Nothing here comes from other people.
-import { HEARTS, SUPERS, UPGRADES } from "./rules.js";
+import { ENTRIES, arrival, maxOf } from "./guide.js";
+import { HEARTS, KINDS, SUPERS, UPGRADES } from "./rules.js";
+import { TEXTS, language, t } from "./texts.js";
 
 const ICONS = {
   rate: "M13 3 5 14h6l-1 7 8-11h-6z",
@@ -14,13 +16,22 @@ const ICONS = {
   firewall: "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z",
   turbo: "M4 17a9 9 0 1 1 16 0M12 14l4-5",
   backup: "M4 12a8 8 0 1 0 3-6M7 2v4h4M12 8v4l3 2",
+  move: "M12 3v18M3 12h18M12 3 9 6M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3",
+  cells: "M5 5h14v14H5zM8.5 12l2.5 2.5 4.5-5",
+  chest: "M4 11h16v8H4zM4 11V9a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2M12 10v4",
+  scores: "M8 4h8v6a4 4 0 0 1-8 0zM8 6H4c0 4 2 5 4 5M16 6h4c0 4-2 5-4 5M12 14v5M8 20h8",
+  guide: "M12 6c-2-2-5-2-8-2v14c3 0 6 0 8 2 2-2 5-2 8-2V4c-3 0-6 0-8 2zM12 6v14",
   heal: "M12 20C2 13 4 5 9 5c2 0 3 2 3 2s1-2 3-2c5 0 7 8-3 15z",
 };
+ICONS.hearts = ICONS.heal;
 const icon = (id) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[id]}"/></svg>`;
 
 const pips = (level, max, next = false) =>
-  `<span class="pips" role="img" aria-label="Level ${level} of ${max}">${Array.from({ length: max }, (_, i) =>
+  `<span class="pips" role="img" aria-label="${t.levelOf(level, max)}">${Array.from({ length: max }, (_, i) =>
     `<i class="${i < level ? "on" : next && i === level ? "next" : ""}"></i>`).join("")}</span>`;
+
+const value = (id, level) => (id in SUPERS ? t.supers[id][1](SUPERS[id].amount(level)) : t.upgrades[id][1](UPGRADES[id].amount(level)));
+const atMax = (id, level) => (level === maxOf(id) ? ` (${t.max})` : "");
 
 export const clock = (time) => `${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, "0")}`;
 
@@ -33,41 +44,74 @@ export const supers = (owned) => Object.entries(SUPERS).filter(([id]) => owned[i
   `<li class="super">${icon(id)}<span>${name}</span><div class="pips">${
     Array.from({ length: max }, (_, i) => `<i class="${i < owned[id] ? "on" : ""}"></i>`).join("")}</div></li>`).join("");
 
-const superLevels = (run) => Object.entries(SUPERS).filter(([id]) => run.supers[id]).map(([id, { name, max, value }]) =>
-  `<li class="super">${icon(id)}<b>${name}</b>${pips(run.supers[id], max)}<em>${value(run.supers[id])}</em></li>`).join("");
+const superLevels = (run) => Object.entries(SUPERS).filter(([id]) => run.supers[id]).map(([id, { name, max }]) =>
+  `<li class="super">${icon(id)}<b>${name}</b>${pips(run.supers[id], max)}<em>${value(id, run.supers[id])}</em></li>`).join("");
 
-const levels = (run) => `<ul class="levels">${superLevels(run)}${Object.entries(UPGRADES).map(([id, { name, max, value }]) =>
-  `<li>${icon(id)}<b>${name}</b>${pips(run.upgrades[id], max)}<em>${value(run.upgrades[id])}${
-    run.upgrades[id] === max ? " (max)" : ""}</em></li>`).join("")}</ul>`;
+const levels = (run) => `<ul class="levels">${superLevels(run)}${Object.entries(UPGRADES).map(([id, { name, max }]) =>
+  `<li>${icon(id)}<b>${name}</b>${pips(run.upgrades[id], max)}<em>${value(id, run.upgrades[id])}${atMax(id, run.upgrades[id])}</em></li>`).join("")}</ul>`;
 
-const sounds = ({ music, effects }) => `<button type="button" data-sound="music" aria-pressed="${music}">Music: ${music ? "on" : "off"}</button>
-  <button type="button" data-sound="effects" aria-pressed="${effects}">Effects: ${effects ? "on" : "off"}</button>`;
+const sounds = ({ music, effects }) => `<button type="button" data-sound="music" aria-pressed="${music}">${t.music(music)}</button>
+  <button type="button" data-sound="effects" aria-pressed="${effects}">${t.effects(effects)}</button>`;
 
 export const title = (best) => `<h1>Data Keeper</h1>
-  <p>Clean the dirty data. Survive as long as you can.</p>
-  <div class="row"><button type="button" class="main" data-do="play">Play</button><button type="button" data-do="full">Play full screen</button></div>
-  <p>Walk with WASD or the arrows, or drag your finger. The robot shoots by itself. Pick up clean cells to level up.</p>
-  ${best ? `<p><b>Your best: ${best}</b></p>` : ""}`;
+  <p>${t.slogan}</p>
+  <div class="row"><button type="button" class="main" data-do="play">${t.play}</button><button type="button" data-do="full">${t.playFull}</button></div>
+  <p>${t.help}</p>
+  ${best ? `<p><b>${t.yourBest(best)}</b></p>` : ""}
+  <div class="menu"><button type="button" data-do="scores">${icon("scores")}${t.scores}</button><button type="button" data-do="guide">${icon("guide")}${t.guide}</button>
+  <div role="group" aria-label="${t.language}">${Object.keys(TEXTS).map((one) =>
+    `<button type="button" data-language="${one}" lang="${one}" aria-label="${{ en: "English", pt: "Português" }[one]}" aria-pressed="${one === language}">${one.toUpperCase()}</button>`).join("")}</div></div>`;
+
+const back = () => `<button type="button" class="back" data-do="back">${t.back}</button>`;
+
+/** `latest` is the run that has just ended, if there is one. */
+export const scores = (runs, latest) => `${back()}<h2>${t.scores}</h2><p>${runs.length ? t.scoresNote : t.noScores}</p>
+  ${runs.length ? `<table><thead><tr><th>#</th>${["score", "time", "level", "cleaned", "date"].map((column) => `<th class="${column}">${t.columns[column]}</th>`).join("")}</tr></thead>
+  <tbody>${runs.map((run, i) => `<tr${run === latest ? ' class="latest"' : ""}><td>${i + 1}</td><td class="score">${run.score}</td><td>${run.time ? clock(run.time) : "–"}</td><td>${run.level || "–"}</td><td class="cleaned">${run.cleaned || "–"}</td><td>${
+    run.date ? new Date(run.date).toLocaleDateString(language, { day: "numeric", month: "short" }) : "–"}</td></tr>`).join("")}</tbody></table>` : ""}
+  <div class="row"><button type="button" class="main" data-do="play">${t.play}</button></div>`;
+
+const nameOf = (id) => (id === "heal" ? "ROLLBACK" : (UPGRADES[id] ?? SUPERS[id])?.name ?? (t.basics[id] ?? t.enemies[id] ?? t.bosses[id])[0]);
+const picture = (id) => (id in KINDS ? `<canvas width="88" height="88" data-portrait="${id}"></canvas>` : icon(id));
+
+function details(id, level) {
+  if (id in t.basics) return `<p>${t.basics[id][1]}</p>`;
+  if (id in KINDS) {
+    const [, text, tip] = t.enemies[id] ?? t.bosses[id], { points } = KINDS[id], seconds = arrival(id);
+    return `<p>${text}</p><p class="tip">${tip}</p><p class="facts"><span>${seconds ? t.from(clock(seconds)) : t.start}</span><span>${(id === "lock" ? t.pointsEach : t.points)(points)}</span></p>`;
+  }
+  const max = maxOf(id);
+  return `<p>${(t.upgrades[id] ?? t.supers[id])[0]}.</p>
+    ${max > 1 ? `<div class="steps">${Array.from({ length: max }, (_, i) => `<button type="button" data-level="${i + 1}" aria-label="${t.seeLevel(i + 1)}" aria-pressed="${i + 1 === level}">${i + 1}</button>`).join("")}</div>` : ""}
+    <p class="facts"><span>${max ? `${value(id, level)}${max > 1 ? atMax(id, level) : ""}` : t.upgrades.heal[1]()}</span></p><p class="origin">${t.origins[id]}</p>`;
+}
+
+export const guide = ({ tab, id, level }) => `${back()}<h2>${t.guide}</h2>
+  <div class="tabs">${Object.keys(ENTRIES).map((one) => `<button type="button" data-tab="${one}" aria-pressed="${one === tab}">${t.tabs[one]}</button>`).join("")}</div>
+  <p>${t.about[tab]}</p>
+  <div class="guide ${tab}"><div class="entries">${ENTRIES[tab].map((one) =>
+    `<button type="button" data-entry="${one}" aria-pressed="${one === id}">${picture(one)}<span>${nameOf(one)}</span></button>`).join("")}</div>
+  <section><canvas id="demo" aria-hidden="true"></canvas><div class="about"><h3>${nameOf(id)}</h3>${details(id, level)}</div></section></div>`;
 
 const isSuper = (run) => run.choices[0] in SUPERS;
 
-export const upgrade = (run) => `<h2>${isSuper(run) ? "Boss chest: pick a super bonus" : `Level ${run.level}: pick an upgrade`}</h2>
+export const upgrade = (run) => `<h2>${isSuper(run) ? t.pickSuper : t.pickUpgrade(run.level)}</h2>
   <div class="cards${isSuper(run) ? " gold" : ""}">${run.choices.map((id, i) => {
     if (id === "heal") {
-      return card(i, id, "ROLLBACK", "Recover hearts", `${run.hearts} → ${Math.min(HEARTS, run.hearts + 2)} of ${HEARTS} hearts`);
+      return card(i, id, "ROLLBACK", t.upgrades.heal[0], t.hearts(run.hearts, Math.min(HEARTS, run.hearts + 2), HEARTS));
     }
-    const { name, text, max, value } = UPGRADES[id] ?? SUPERS[id], level = run.upgrades[id] ?? run.supers[id];
-    return card(i, id, name, text, `${pips(level, max, true)} ${level || id in UPGRADES ? `${value(level)} → ` : ""}${value(level + 1)}${level + 1 === max ? " (max)" : ""}`);
+    const { name, max } = UPGRADES[id] ?? SUPERS[id], level = run.upgrades[id] ?? run.supers[id];
+    return card(i, id, name, (t.upgrades[id] ?? t.supers[id])[0], `${pips(level, max, true)} ${level || id in UPGRADES ? `${value(id, level)} → ` : ""}${value(id, level + 1)}${atMax(id, level + 1)}`);
   }).join("")}</div>`;
 
 const card = (i, id, name, text, now) => `<button type="button" data-pick="${i}"><kbd>${i + 1}</kbd>${icon(id)}
   <span><b>${name}</b><small>${text}</small><span class="now">${now}</span></span></button>`;
 
-export const paused = (run, wanted) => `<h2>Paused</h2>${levels(run)}
-  <div class="row"><button type="button" class="main" data-do="continue">Continue</button><button type="button" data-do="play">Restart</button></div>
+export const paused = (run, wanted) => `<h2>${t.paused}</h2>${levels(run)}
+  <div class="row"><button type="button" class="main" data-do="continue">${t.resume}</button><button type="button" data-do="play">${t.restart}</button><button type="button" data-do="guide">${t.guide}</button></div>
   <div class="row">${sounds(wanted)}</div>`;
 
-export const over = (run, best, isRecord) => `<h2>${isRecord ? "New best!" : "The data got you"}</h2>
+export const over = (run, best, isRecord) => `<h2>${isRecord ? t.record : t.over}</h2>
   <p class="big">${run.score}</p>
-  <p>Level ${run.level}, ${run.cleaned} dirty values cleaned in ${clock(run.time)}.${isRecord ? "" : ` Your best is ${best}.`}</p>
-  <div class="row"><button type="button" class="main" data-do="play">Play again</button></div>${levels(run)}`;
+  <p>${t.summary(run.level, run.cleaned, clock(run.time))}${isRecord ? "" : ` ${t.bestIs(best)}`}</p>
+  <div class="row"><button type="button" class="main" data-do="play">${t.again}</button><button type="button" data-do="scores">${t.scores}</button><button type="button" data-do="title">${t.menu}</button></div>${levels(run)}`;

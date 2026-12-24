@@ -6,11 +6,12 @@ export const HEARTS = 5;
 const DT = 1 / 60;
 const TAU = 6.283185307179586;
 
+// `from` is the second when a kind starts to show up.
 export const KINDS = {
-  null: { r: 15, hp: 1, speed: 58, points: 10 },
-  dup: { r: 17, hp: 2, speed: 52, points: 15 },
+  null: { r: 15, hp: 1, speed: 58, points: 10, from: 0 },
+  dup: { r: 17, hp: 2, speed: 52, points: 15, from: 20 },
   mini: { r: 10, hp: 1, speed: 86, points: 5 },
-  out: { r: 13, hp: 2, speed: 64, points: 25 },
+  out: { r: 13, hp: 2, speed: 64, points: 25, from: 45 },
   boss: { r: 42, hp: 24, speed: 44, points: 300, isBoss: true },
   loop: { r: 34, hp: 26, speed: 190, points: 600, isBoss: true },
   lock: { r: 27, hp: 17, speed: 46, points: 400, isBoss: true },
@@ -18,22 +19,22 @@ export const KINDS = {
 };
 
 // They come in this order, one every 75 seconds, and then start again with more health.
-export const BOSSES = [["boss", "Corrupted Table"], ["loop", "Infinite Loop"], ["lock", "Deadlock"], ["fork", "Fork Bomb"]];
-const BETWEEN_BOSSES = 75;
+export const BOSSES = ["boss", "loop", "lock", "fork"];
+export const BETWEEN_BOSSES = 75;
 
 const cooldown = (level) => 0.46 * power(0.86, level);
 const pace = (level) => 1 + 0.1 * level;
 const reach = (level) => 62 + 38 * level;
 
-// `value` is what the player reads on the upgrade cards and on the pause screen.
+// `amount` is the number the player reads on the upgrade cards; the words are in texts.js.
 export const UPGRADES = {
-  rate: { name: "FAST QUERY", text: "Shoot faster", max: 6, value: (n) => `${(1 / cooldown(n)).toFixed(1)} shots/s` },
-  multi: { name: "UNION", text: "More shots at once", max: 4, value: (n) => `${n + 1} at once` },
-  pierce: { name: "CASCADE", text: "Shots go through enemies", max: 4, value: (n) => `hits ${n + 1}` },
-  dmg: { name: "DELETE", text: "Stronger shots", max: 8, value: (n) => `${n + 1} damage` },
-  speed: { name: "INDEX", text: "Move faster", max: 5, value: (n) => `${Math.round(pace(n) * 100)}% speed` },
-  orbit: { name: "TRIGGER", text: "Spinning shields", max: 5, value: (n) => (n === 1 ? "1 shield" : `${n} shields`) },
-  magnet: { name: "FETCH", text: "Collect from farther away", max: 4, value: (n) => `${Math.round((reach(n) / 62) * 100)}% reach` },
+  rate: { name: "FAST QUERY", max: 6, amount: (n) => 1 / cooldown(n) },
+  multi: { name: "UNION", max: 4, amount: (n) => n + 1 },
+  pierce: { name: "CASCADE", max: 4, amount: (n) => n + 1 },
+  dmg: { name: "DELETE", max: 8, amount: (n) => n + 1 },
+  speed: { name: "INDEX", max: 5, amount: (n) => Math.round(pace(n) * 100) },
+  orbit: { name: "TRIGGER", max: 5, amount: (n) => n },
+  magnet: { name: "FETCH", max: 4, amount: (n) => Math.round((reach(n) / 62) * 100) },
 };
 
 const WAITS = { collector: [0, 14, 11, 8], firewall: [0, 22, 16, 11], turbo: [0, 18, 14, 10] };
@@ -41,11 +42,11 @@ const TURBO_TIME = 5;
 
 // What the chest of a boss offers.
 export const SUPERS = {
-  replica: { name: "REPLICA", text: "Another robot shoots with you", max: 2, value: (n) => (n === 1 ? "1 robot" : `${n} robots`) },
-  collector: { name: "GARBAGE COLLECTOR", text: "A blast wipes out what is near you", max: 3, value: (n) => (n ? `every ${WAITS.collector[n]} s` : "none") },
-  firewall: { name: "FIREWALL", text: "Blocks a hit, then charges again", max: 3, value: (n) => (n ? `charges in ${WAITS.firewall[n]} s` : "none") },
-  turbo: { name: "OVERCLOCK", text: `${TURBO_TIME} seconds of double fire`, max: 3, value: (n) => (n ? `every ${WAITS.turbo[n]} s` : "none") },
-  backup: { name: "BACKUP", text: "Brings you back once, with 3 hearts", max: 1, value: (n) => (n ? "ready" : "none") },
+  replica: { name: "REPLICA", max: 2, amount: (n) => n },
+  collector: { name: "GARBAGE COLLECTOR", max: 3, amount: (n) => WAITS.collector[n] },
+  firewall: { name: "FIREWALL", max: 3, amount: (n) => WAITS.firewall[n] },
+  turbo: { name: "OVERCLOCK", max: 3, amount: (n) => WAITS.turbo[n] },
+  backup: { name: "BACKUP", max: 1, amount: (n) => n },
 };
 
 function power(base, times) {
@@ -97,7 +98,7 @@ export function newRun(seed) {
 const toughness = (time, isBoss) =>
   (1 + (time / 100) * Math.sqrt(time / 100)) * doubling(Math.max(0, time - 180) / (isBoss ? 150 : 75));
 
-function addEnemy(run, kind, x, y) {
+export function addEnemy(run, kind, x, y) {
   const base = KINDS[kind];
   const hp = Math.ceil(base.hp * toughness(run.time, base.isBoss));
   const enemy = {
@@ -179,7 +180,7 @@ function callEnemies(run) {
   if (run.untilEnemy <= 0) {
     run.untilEnemy = Math.max(0.2, 1.15 - run.time * 0.0038) * (run.calm > 0 ? 1.6 : 1);
     const luck = random(run);
-    const kind = run.time > 45 && luck < 0.2 ? "out" : run.time > 20 && luck < 0.48 ? "dup" : "null";
+    const kind = run.time > KINDS.out.from && luck < 0.2 ? "out" : run.time > KINDS.dup.from && luck < 0.48 ? "dup" : "null";
     if (run.enemies.length < 130) addFarAway(run, kind, 455);
   }
   run.untilBoss -= DT;
@@ -192,10 +193,9 @@ function callEnemies(run) {
 }
 
 function callBoss(run) {
-  const [kind, name] = BOSSES[run.bosses % BOSSES.length];
+  const kind = BOSSES[run.bosses % BOSSES.length];
   const lap = Math.floor(run.bosses / BOSSES.length) + 1;
   run.bosses++;
-  const title = lap > 1 ? `${name} v${lap}` : name;
   const angle = random(run) * TAU;
   const x = run.x + cos(angle) * 480, y = run.y + sin(angle) * 480;
   const parts = [addEnemy(run, kind, x, y)];
@@ -204,8 +204,8 @@ function callBoss(run) {
     const pair = { x, y, angle, open: 1, untilSwap: 3, alive: 2, tick: 0 };
     parts.forEach((part, i) => Object.assign(part, { pair, side: i ? 1 : -1 }));
   }
-  for (const part of parts) Object.assign(part, { title, wait: 2, angle: angle + TAU / 2, turn: 0, waves: 0 });
-  run.events.push({ type: "warning", text: title });
+  for (const part of parts) Object.assign(part, { lap, wait: 2, angle: angle + TAU / 2, turn: 0, waves: 0 });
+  run.events.push({ type: "warning", kind, lap });
 }
 
 /** Circles around the robot and shoots, one time at it and the next time everywhere. */
