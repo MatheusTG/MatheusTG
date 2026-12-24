@@ -100,6 +100,16 @@ th:first-child, td:first-child { padding-left: 18px; text-align: left; }
 th:last-child, td:last-child { padding-right: 18px; }
 td { border-top: 1px solid #ffffff1f; }
 td.score { font-size: 19px; font-weight: 700; }
+.name { text-align: left; }
+td.name { max-width: 0; width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+td a { color: inherit; text-decoration: none; }
+td a:hover { text-decoration: underline; }
+.remove { min-height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: var(--coral); font-size: 13px; font-weight: 700; }
+.row.small button, #sending button { min-height: 44px; padding: 0 18px; border: 2px solid #ffffff59; border-radius: 12px; background: none; color: #fff; font-weight: 700; }
+.row.small button:hover, #sending button:hover { background: #fff; color: var(--ink); }
+#sending { display: grid; justify-items: center; gap: 6px; max-width: 46ch; font-weight: 700; color: var(--mint); }
+#sending:empty { display: none; }
+#sending small { font-weight: 400; color: #fff; }
 .latest { background: var(--mint); color: var(--ink); }
 
 .tabs, .steps { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }

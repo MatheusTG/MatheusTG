@@ -1,4 +1,4 @@
-// The panels over the field, written as HTML. Nothing here comes from other people.
+// The panels over the field, written as HTML. Only the names of the ranking come from other people.
 import { ENTRIES, maxOf } from "./guide.js";
 import { BOSSES, HEARTS, KINDS, SUPERS, UPGRADES } from "./rules.js";
 import { TEXTS, language, t } from "./texts.js";
@@ -64,12 +64,49 @@ export const title = (best) => `<h1>Data Keeper</h1>
 
 const back = () => `<button type="button" class="back" data-do="back">${t.back}</button>`;
 
+const safe = (text) => String(text).replace(/[&<>"']/g, (letter) => `&#${letter.charCodeAt()};`);
+
+const table = (columns, rows) => `<table><thead><tr><th>#</th>${columns.map((column) => `<th class="${column}">${t.columns[column]}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table>`;
+
 /** `latest` is the run that has just ended, if there is one. */
-export const scores = (runs, latest) => `${back()}<h2>${t.scores}</h2><p>${runs.length ? t.scoresNote : t.noScores}</p>
-  ${runs.length ? `<table><thead><tr><th>#</th>${["score", "time", "level", "cleaned", "date"].map((column) => `<th class="${column}">${t.columns[column]}</th>`).join("")}</tr></thead>
-  <tbody>${runs.map((run, i) => `<tr${run === latest ? ' class="latest"' : ""}><td>${i + 1}</td><td class="score">${run.score}</td><td>${run.time ? clock(run.time) : "–"}</td><td>${run.level || "–"}</td><td class="cleaned">${run.cleaned || "–"}</td><td>${
-    run.date ? new Date(run.date).toLocaleDateString(language, { day: "numeric", month: "short" }) : "–"}</td></tr>`).join("")}</tbody></table>` : ""}
-  <div class="row"><button type="button" class="main" data-do="play">${t.play}</button></div>`;
+const deviceTable = (runs, latest) => table(["score", "time", "level", "cleaned", "date"], runs.map((run, i) =>
+  `<tr${run === latest ? ' class="latest"' : ""}><td>${i + 1}</td><td class="score">${run.score}</td><td>${run.time ? clock(run.time) : "–"}</td><td>${run.level || "–"}</td><td class="cleaned">${run.cleaned || "–"}</td><td>${
+    run.date ? new Date(run.date).toLocaleDateString(language, { day: "numeric", month: "short" }) : "–"}</td></tr>`));
+
+/** The owner also gets the number of each account, and a button to remove it. */
+const rankingTable = (rows) => table(["name", "score", "time", "level"], rows.map((row) => {
+  const name = safe(row.name);
+  const remove = row.account === undefined ? "" : `<button type="button" class="remove" data-block="${Number(row.account)}" aria-label="${t.block(name)}">✕</button> `;
+  return `<tr${row.mine ? ' class="latest"' : ""}><td>${Number(row.place)}</td><td class="name">${remove}<a href="https://github.com/${name}" target="_blank" rel="noopener">${name}</a></td><td class="score">${Number(row.score)}</td><td>${clock(Number(row.seconds))}</td><td>${Number(row.level)}</td></tr>`;
+}));
+
+const account = ({ me }) => (me
+  ? `<p>${t.signedIn(safe(me))}</p><div class="row small"><button type="button" data-do="sign-out">${t.signOut}</button><button type="button" data-do="forget">${t.forget}</button></div>`
+  : `<p>${t.signInNote}</p><div class="row small"><button type="button" data-do="sign-in">${t.signIn}</button></div>`);
+
+/** Without a board, there is no server to have a ranking, only the runs of this device. */
+export const scores = ({ list, runs, latest, board, note }) => {
+  const isDevice = !board || list === "device";
+  const rows = isDevice ? runs : board[list];
+  return `${back()}<h2>${t.scores}</h2>${note ? `<p class="tip">${note}</p>` : ""}
+  ${board ? `<div class="tabs">${["all", "week", "device"].map((one) => `<button type="button" data-list="${one}" aria-pressed="${one === list}">${t.lists[one]}</button>`).join("")}</div>` : ""}
+  <p>${rows.length ? t.scoresNote[isDevice ? "device" : list] : isDevice ? t.noScores : t.noRanking}</p>
+  ${rows.length ? (isDevice ? deviceTable(rows, latest) : rankingTable(rows)) : ""}
+  <div class="row"><button type="button" class="main" data-do="play">${t.play}</button></div>
+  ${isDevice ? "" : account(board)}`;
+};
+
+/** What happened to the run that has just ended, on its way to the ranking. */
+export const sending = (status, board) => ({
+  none: "",
+  offer: () => `<button type="button" data-do="save">${t.saveRun}</button><small>${t.signInNote}</small>`,
+  sending: () => t.sending,
+  sent: () => t.sent(board.all.find((row) => row.mine)?.place),
+  notBest: () => t.notBest(board.week.find((row) => row.mine)?.score),
+  failed: () => `${t.failed} <button type="button" data-do="save">${t.tryAgain}</button>`,
+  changed: () => t.changed,
+  refused: () => t.refused,
+}[status] || String)();
 
 const nameOf = (id) => (id === "heal" ? "ROLLBACK" : (UPGRADES[id] ?? SUPERS[id])?.name ?? (t.basics[id] ?? t.enemies[id] ?? t.bosses[id])[0]);
 const picture = (id) => (id in KINDS ? `<canvas width="88" height="88" data-portrait="${id}"></canvas>` : icon(id));
@@ -114,4 +151,5 @@ export const paused = (run, wanted) => `<h2>${t.paused}</h2>${levels(run)}
 export const over = (run, best, isRecord) => `<h2>${isRecord ? t.record : t.over}</h2>
   <p class="big">${run.score}</p>
   <p>${t.summary(run.level, run.cleaned, clock(run.time))}${isRecord ? "" : ` ${t.bestIs(best)}`}</p>
+  <div id="sending" role="status"></div>
   <div class="row"><button type="button" class="main" data-do="play">${t.again}</button><button type="button" data-do="scores">${t.scores}</button><button type="button" data-do="title">${t.menu}</button></div>${levels(run)}`;

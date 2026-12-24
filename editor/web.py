@@ -31,6 +31,8 @@ def cookie(name, value, seconds):
 
 
 class Handler(BaseHTTPRequestHandler):
+    max_body = MAX_BODY
+
     @property
     def query(self):
         return dict(parse_qsl(urlsplit(self.path).query))
@@ -63,7 +65,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             size = int(self.headers.get("Content-Length", 0))
-            if size > MAX_BODY:
+            if size > self.max_body:
                 raise ValueError("the request is too big")
             self.post(json.loads(self.rfile.read(size)))
         except EditRefused as refusal:

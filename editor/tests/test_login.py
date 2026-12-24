@@ -5,6 +5,7 @@ from urllib.parse import parse_qsl, urlsplit
 
 import pytest
 
+import players
 import session
 from api import login, logout
 
@@ -36,7 +37,7 @@ def github(monkeypatch):
 
     def answer(url, body=None, token=None):
         if token:
-            return {"id": accounts[token]}
+            return {"id": accounts[token], "login": "Someone"}
         return {"access_token": body["code"]} if body["code"] in accounts else {"error": "bad code"}
 
     monkeypatch.setattr(login, "ask_github", answer)
@@ -62,6 +63,24 @@ def test_other_accounts_stay_out(visit, github, code):
 def test_login_started_somewhere_else(visit, github, cookies):
     assert visit(login, "/?code=owner's%20code&state=x", cookies) == ("/?login=refused", "")
     assert visit(login, "/?code=owner's%20code", cookies) == ("/?login=refused", "")
+
+
+def test_a_player_signs_in_without_becoming_the_owner(visit, github):
+    address, started = visit(login, "/?to=game")
+    state = dict(parse_qsl(urlsplit(address).query))["state"]
+    for code, account in {"visitor's%20code": 1, "owner's%20code": login.OWNER_ID}.items():
+        address, signed_in = visit(login, f"/?code={code}&state={state}", started)
+        assert address == "/play.html?ranking=open"
+        cookies = SimpleCookie(signed_in)
+        assert list(cookies) == ["player"]
+        player = players.from_cookie(cookies["player"].value, datetime.now(UTC))
+        assert player == (account, "Someone")
+
+
+def test_a_player_who_could_not_sign_in_goes_back_to_the_game(visit, github):
+    for path in ("/?code=expired&state=game.x", "/?code=visitor's%20code&state=game.y"):
+        assert visit(login, path, "login=game.x") == ("/play.html?ranking=refused", "")
+    assert visit(login, "/?error=access_denied&state=game.x") == ("/play.html", "")
 
 
 def test_giving_up_goes_back_to_the_editor(visit):

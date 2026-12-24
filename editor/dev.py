@@ -4,11 +4,13 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from api import clean, edit, link, login, logout, owned, owner, preview, readme, slot
+from api import clean, edit, link, login, logout, owned, owner, preview, readme, scores, slot
 
 ROUTES = {
     f"/api/{module.__name__.removeprefix('api.')}": module.handler
-    for module in (clean, edit, link, login, logout, owned, owner, preview, readme, slot)
+    for module in (
+        clean, edit, link, login, logout, owned, owner, preview, readme, scores, slot,
+    )
 }
 
 

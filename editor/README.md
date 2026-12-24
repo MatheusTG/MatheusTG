@@ -30,6 +30,11 @@ is on air and restarts the clock; when the time is up, the owner's version comes
 - `session.py`: the cookie that keeps the owner signed in for 30 days
 - `notices.py`: emails the owner when an edit waits for approval
 - `api/clean.py`: erases the codes of old visitors; `vercel.json` has it called every day
+- `api/scores.py`: the ranking of the game. The server chooses the seed of each run, and a score only
+  counts after `api/replay.js` plays the run again with the rules of the game
+- `players.py` and `ranking.py`: who plays, with a GitHub account, and the best run of each player in
+  each week. The owner can remove a player, in the scores of the game
+- `package.json`: tells Node how to read the JavaScript files; nothing is installed
 - `web.py`: what the addresses share
 - `public/`: the page of the editor, for visitors and for the owner, who can see how an edit would
   look before approving it
@@ -42,8 +47,8 @@ Create the tables once with `psql "$DATABASE_URL" -f schema.sql`. The server rea
 - `DATABASE_URL`: address of the Postgres database
 - `VISITOR_KEY`: any long random text; it turns the address of a visitor into a code, used to limit
   edits and erased within a day
-- `SESSION_KEY`: another long random text, which signs the session of the owner; changing it signs
-  the owner out everywhere
+- `SESSION_KEY`: another long random text, which signs the session of the owner, the players of the game and
+  their runs; changing it signs everyone out
 - `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`: from an OAuth app created in GitHub's settings, with
   `<address of the editor>/api/login` as its callback URL
 
@@ -70,7 +75,7 @@ the catalog. If it has no place for one of the texts, say so with `hides`.
 
 ## Tests
 
-Run them inside this folder. They need a Postgres database, where they create and drop a schema
+Run them inside this folder. They need Node and a Postgres database, where they create and drop a schema
 called `editor_test`.
 
 ```sh
