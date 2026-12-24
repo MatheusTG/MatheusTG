@@ -141,8 +141,8 @@ function details(id, level) {
   if (id in t.basics) return `<p>${t.basics[id][1]}</p>`;
   if (id in t.twists) return `<p>${t.twists[id][1]}</p><p class="facts"><span>${t.days[TWISTS.indexOf(id)]}</span></p>`;
   if (id in KINDS) {
-    const [, text, tip] = t.enemies[id] ?? t.bosses[id], { points, from } = KINDS[id];
-    return `<p>${text}</p><p class="tip">${tip}</p><p class="facts"><span>${id in t.bosses ? t.bossOf(BOSSES.indexOf(id) + 1, BOSSES.length) : from ? t.from(clock(from)) : t.start}</span><span>${(id === "lock" ? t.pointsEach : t.points)(points)}</span></p>`;
+    const [, text, tip] = t.enemies[id] ?? t.bosses[id], { points, grown, from } = KINDS[id];
+    return `<p>${text}</p><p class="tip">${tip}</p><p class="facts"><span>${id in t.bosses ? t.bossOf(BOSSES.indexOf(id) + 1, BOSSES.length) : from ? t.from(clock(from)) : t.start}</span><span>${grown ? t.pointsGrown(points, grown) : (id === "lock" ? t.pointsEach : t.points)(points)}</span></p>`;
   }
   if (id in COMBOS) return `<p>${t.combos[id]}.</p><p class="facts"><span>${t.needs(COMBOS[id].of.map(nameOf))}</span></p><p class="origin">${t.origins[id]}</p>`;
   const max = maxOf(id);
@@ -177,9 +177,9 @@ const hints = (run, id) => Object.entries(COMBOS).filter(([combo, { of }]) => of
 const card = (i, id, name, text, now, look = "") => `<button type="button" class="${look}" data-pick="${i}"><kbd>${i + 1}</kbd>${icon(id)}
   <span><b>${name}</b><small>${text}</small><span class="now">${now}</span></span></button>`;
 
-export const paused = (run, wanted) => `<h2>${t.paused}</h2>${levels(run)}
-  <div class="row"><button type="button" class="main" data-do="continue">${t.resume}</button><button type="button" data-do="play">${t.restart}</button><button type="button" data-do="guide">${t.guide}</button></div>
-  <div class="row">${sounds(wanted)}</div>`;
+export const paused = (run, wanted) => `<h2>${t.paused}</h2>
+  <div class="row"><button type="button" class="main" data-do="continue">${t.resume}</button><button type="button" data-do="play">${t.restart}</button><button type="button" data-do="guide">${t.guide}</button><button type="button" data-do="title">${t.menu}</button></div>
+  <div class="row">${sounds(wanted)}</div>${levels(run)}`;
 
 export const over = (run, best, isRecord) => `<h2>${isRecord ? t.record : t.over}</h2>
   <p class="big">${run.score}</p>

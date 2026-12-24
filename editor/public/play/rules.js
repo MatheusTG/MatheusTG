@@ -6,12 +6,19 @@ export const HEARTS = 5;
 const DT = 1 / 60;
 const TAU = 6.283185307179586;
 
-// `from` is the second when a kind starts to show up, and `stages` how many times a boss gets angrier.
+// `from` is the second when a kind starts to show up, `share` how many of the
+// arrivals are of this kind from then on, and `stages` how many times a boss gets angrier.
 export const KINDS = {
   null: { r: 15, hp: 1, speed: 58, points: 10, from: 0 },
   dup: { r: 17, hp: 2, speed: 52, points: 15, from: 20 },
   mini: { r: 10, hp: 1, speed: 86, points: 5 },
   out: { r: 13, hp: 2, speed: 64, points: 25, from: 45 },
+  cache: { r: 15, hp: 2, speed: 78, points: 15, from: 90, share: 0.12 },
+  code: { r: 15, hp: 3, speed: 56, points: 20, from: 150, share: 0.1 },
+  leak: { r: 11, hp: 2, speed: 62, points: 20, grown: 80, from: 210, share: 0.05 },
+  thief: { r: 14, hp: 3, speed: 72, points: 60, from: 240, share: 0.015 },
+  mimic: { r: 13, hp: 3, speed: 70, points: 40, from: 300, share: 0.03 },
+  zero: { r: 17, hp: 4, speed: 0, points: 300, from: 360, share: 0.003 },
   boss: { r: 42, hp: 24, speed: 44, points: 300, isBoss: true, stages: 1 },
   loop: { r: 34, hp: 28, speed: 190, points: 600, isBoss: true, stages: 2 },
   lock: { r: 27, hp: 48, speed: 46, points: 400, isBoss: true, stages: 1 },
@@ -21,6 +28,9 @@ export const KINDS = {
 // From the weakest to the strongest. Then they start again as a stronger version.
 export const BOSSES = ["boss", "loop", "lock", "fork"];
 const BEFORE_BOSS = [75, 75, 80, 90]; // seconds without a boss before each one, and the last for the others
+const LATE = Object.keys(KINDS).filter((kind) => KINDS[kind].share);
+const BEHIND = 120; // steps between the robot and who follows its path
+const FULL = 5; // cells that a scraper carries
 const GUARD = 1.4; // seconds that nothing hurts a boss when it gets angrier
 
 const cooldown = (level) => 0.46 * power(0.86, level);
@@ -106,7 +116,7 @@ export function newRun(seed, twist = null) {
     x: 0, y: 0, face: 1, moving: false, hearts: HEARTS, safe: 0,
     level: 1, xp: 0, need: 4, choices: null,
     upgrades: Object.fromEntries(Object.keys(UPGRADES).map((id) => [id, 0])),
-    enemies: [], shots: [], cells: [], nextId: 1, arrivals: 0, opened: 0,
+    trail: [], enemies: [], shots: [], cells: [], nextId: 1, arrivals: 0, opened: 0,
     untilShot: 0.4, untilEnemy: 0.5, untilBoss: BEFORE_BOSS[0],
     bosses: 0, calm: 0, bullets: [], zones: [], chests: [], replicas: [],
     supers: Object.fromEntries(Object.keys(SUPERS).map((id) => [id, 0])),
@@ -156,6 +166,15 @@ function addFarAway(run, kind, distance, draws) {
   addEnemy(run, kind, run.x + cos(angle) * distance, run.y + sin(angle) * distance);
 }
 
+/** Pretends to be a clean cell until something gets close or hits it. */
+export const isHidden = (enemy) => enemy.kind === "mimic" && !enemy.awake;
+
+function wake(run, enemy) {
+  enemy.awake = true;
+  enemy.wait = 0.4;
+  run.events.push({ type: "reveal", x: enemy.x, y: enemy.y });
+}
+
 const isClosed = (enemy) => Boolean(enemy.pair && enemy.pair.alive === 2 && enemy.pair.open !== enemy.side);
 
 function damage(run, enemy, amount = 1 + run.upgrades.dmg) {
@@ -169,14 +188,21 @@ function damage(run, enemy, amount = 1 + run.upgrades.dmg) {
   enemy.hp -= amount;
   enemy.flash = 0.12;
   if (enemy.lap && getAngrier(run, enemy, before)) return;
-  if (enemy.hp > 0) return;
+  if (enemy.hp > 0) {
+    if (isHidden(enemy)) wake(run, enemy);
+    if (enemy.kind === "code" && !(enemy.wait > 0)) hop(run, enemy);
+    return;
+  }
   enemy.dead = true;
   run.cleaned++;
   const near = run.combos.truncate ? run.enemies.filter((other) => !other.dead && !isClosed(other) && length(other.x - enemy.x, other.y - enemy.y) < 80 + other.r) : [];
-  const points = KINDS[enemy.kind].points * (enemy.lap ?? 1) * (run.twist === "outliers" && enemy.kind === "out" ? 2 : 1);
+  const { points: base, grown = base } = KINDS[enemy.kind];
+  const points = Math.round(base + (grown - base) * (enemy.growth ?? 0)) * (enemy.lap ?? 1) * (run.twist === "outliers" && enemy.kind === "out" ? 2 : 1);
   run.score += points;
   run.events.push({ type: enemy.kind, x: enemy.x, y: enemy.y, points });
   if (enemy.kind === "dup") for (const side of [-14, 14]) addEnemy(run, "mini", enemy.x + side, enemy.y);
+  if (enemy.kind === "zero") run.chests.push({ x: enemy.x, y: enemy.y });
+  for (let i = 2 * (enemy.loot ?? 0); i > 0; i--) addCell(run, enemy.x + random(run) * 70 - 35, enemy.y + random(run) * 70 - 35);
   if (enemy.pair) enemy.pair.alive--;
   if (KINDS[enemy.kind].isBoss) {
     if (!enemy.pair?.alive) run.chests.push({ x: enemy.x, y: enemy.y });
@@ -190,6 +216,15 @@ function damage(run, enemy, amount = 1 + run.upgrades.dmg) {
   for (const other of near) damage(run, other);
 }
 
+/** Disappears and comes back somewhere else around the robot. */
+function hop(run, enemy) {
+  run.events.push({ type: "hop", x: enemy.x, y: enemy.y });
+  const angle = random(run) * TAU;
+  enemy.x = run.x + cos(angle) * 190;
+  enemy.y = run.y + sin(angle) * 190;
+  enemy.wait = 0.5;
+}
+
 /** With JOIN, a hit goes on to the closest enemies, one after the other. */
 function jump(run, from, met) {
   const reached = [...met];
@@ -197,7 +232,7 @@ function jump(run, from, met) {
     let next = null, nearest = 150;
     for (const enemy of run.enemies) {
       const distance = length(enemy.x - from.x, enemy.y - from.y) - enemy.r;
-      if (!enemy.dead && distance < nearest && !isClosed(enemy) && !reached.includes(enemy.id)) [nearest, next] = [distance, enemy];
+      if (!enemy.dead && distance < nearest && !isClosed(enemy) && !isHidden(enemy) && !reached.includes(enemy.id)) [nearest, next] = [distance, enemy];
     }
     if (!next) return;
     reached.push(next.id);
@@ -240,6 +275,8 @@ export function step(run, moveX, moveY) {
   run.time = run.ticks * DT;
 
   walk(run, moveX / 16, moveY / 16);
+  run.trail.push({ x: run.x, y: run.y });
+  if (run.trail.length > BEHIND) run.trail.shift();
   callEnemies(run);
   moveEnemies(run);
   if (run.over) return;
@@ -273,6 +310,12 @@ function callEnemies(run) {
     const draws = drawsFor(run, ENEMY, run.arrivals++);
     const luck = random(draws);
     let kind = time > KINDS.out.from && luck < 0.2 ? "out" : time > KINDS.dup.from && luck < 0.48 ? "dup" : "null";
+    let rare = random(draws);
+    for (const late of LATE) {
+      if (time <= KINDS[late].from) continue;
+      if (rare >= 0 && rare < KINDS[late].share) kind = late;
+      rare -= KINDS[late].share;
+    }
     if (run.twist === "rain") kind = "null";
     if (run.twist === "outliers" && luck > 0.5) kind = "out";
     for (let i = run.twist === "double" ? 2 : 1; i > 0; i--) {
@@ -503,6 +546,98 @@ function pickThree(draws, open) {
   return choices;
 }
 
+/** Goes to where the robot was two seconds ago, and expires: left behind, it would take the place of the others. */
+function moveCache(run, enemy) {
+  enemy.left = (enemy.left ?? 20) - DT;
+  if (enemy.left <= 0) enemy.dead = true;
+  const [past] = run.trail, dx = past.x - enemy.x, dy = past.y - enemy.y, distance = length(dx, dy);
+  if (distance < 4) return;
+  enemy.x += (dx / distance) * enemy.speed * DT;
+  enemy.y += (dy / distance) * enemy.speed * DT;
+}
+
+function chase(run, enemy, speed) {
+  const dx = run.x - enemy.x, dy = run.y - enemy.y, distance = length(dx, dy) || 1;
+  enemy.x += (dx / distance) * speed * DT;
+  enemy.y += (dy / distance) * speed * DT;
+}
+
+function moveCode(run, enemy) {
+  enemy.wait = (enemy.wait ?? 0) - DT;
+  if (enemy.wait <= 0) chase(run, enemy, enemy.speed);
+}
+
+/** Grows for ten seconds: bigger, slower, tougher and worth more. */
+function moveLeak(run, enemy) {
+  enemy.start ??= enemy.full;
+  enemy.growth ??= 0;
+  if (enemy.growth < 1) {
+    enemy.growth = Math.min(1, enemy.growth + DT / 10);
+    enemy.r = KINDS.leak.r + 24 * enemy.growth;
+    enemy.hp += enemy.start * 3 * (DT / 10);
+    enemy.full += enemy.start * 3 * (DT / 10);
+  }
+  chase(run, enemy, enemy.speed * (1 - 0.45 * enemy.growth));
+}
+
+/** Takes the clean cells and runs away with them, without attacking. */
+function moveThief(run, enemy) {
+  enemy.loot ??= 0;
+  enemy.stay = (enemy.stay ?? 14) - DT;
+  const away = length(run.x - enemy.x, run.y - enemy.y);
+  if (enemy.loot >= FULL || enemy.stay <= 0) {
+    chase(run, enemy, -enemy.speed);
+    if (away > 560) enemy.dead = true;
+    return;
+  }
+  let next = null, nearest = 600;
+  for (const cell of run.cells) {
+    const distance = length(cell.x - enemy.x, cell.y - enemy.y);
+    if (!cell.pulled && distance < nearest) [nearest, next] = [distance, cell];
+  }
+  if (!next) {
+    if (away > 170) chase(run, enemy, enemy.speed);
+    return;
+  }
+  enemy.x += ((next.x - enemy.x) / (nearest || 1)) * enemy.speed * DT;
+  enemy.y += ((next.y - enemy.y) / (nearest || 1)) * enemy.speed * DT;
+  if (nearest > 9) return;
+  run.cells = run.cells.filter((cell) => cell !== next);
+  enemy.loot++;
+}
+
+/** Waits in disguise, then jumps on the robot again and again. */
+function moveMimic(run, enemy) {
+  if (!enemy.awake) {
+    if (length(run.x - enemy.x, run.y - enemy.y) < 95) wake(run, enemy);
+    return;
+  }
+  enemy.wait -= DT;
+  if (enemy.wait < -1.6) enemy.wait = 0.4;
+  if (enemy.wait <= 0) chase(run, enemy, enemy.wait > -0.45 ? 250 : enemy.speed);
+}
+
+/** Crosses the field once in zigzag, leaving sparks that hurt. */
+function moveZero(run, enemy) {
+  if (enemy.left === undefined) {
+    const dx = run.x - enemy.x, dy = run.y - enemy.y, distance = length(dx, dy) || 1;
+    Object.assign(enemy, { dx: dx / distance, dy: dy / distance, left: 7.5, wait: 0 });
+    run.events.push({ type: "rare", kind: "zero" });
+  }
+  const side = cos((7.5 - enemy.left) * 4) * 210;
+  enemy.x += (enemy.dx * 125 - enemy.dy * side) * DT;
+  enemy.y += (enemy.dy * 125 + enemy.dx * side) * DT;
+  enemy.left -= DT;
+  enemy.wait -= DT;
+  if (enemy.wait <= 0) {
+    enemy.wait = 0.2;
+    run.bullets.push({ x: enemy.x, y: enemy.y, dx: 0, dy: 0, left: 1.5, isSpark: true });
+  }
+  if (enemy.left <= 0) enemy.dead = true;
+}
+
+const LATE_MOVES = { cache: moveCache, code: moveCode, leak: moveLeak, thief: moveThief, mimic: moveMimic, zero: moveZero };
+
 function moveEnemies(run) {
   for (const enemy of run.enemies) {
     const dx = run.x - enemy.x, dy = run.y - enemy.y;
@@ -523,17 +658,20 @@ function moveEnemies(run) {
       if (enemy.dash < -0.55) enemy.dash = 1.9;
       speed *= enemy.dash < 0 ? 4 : enemy.dash < 0.35 ? 0 : 0.8;
     }
-    if (enemy.kind !== "out" || enemy.dash >= 0) {
-      enemy.dx = dx / distance;
-      enemy.dy = dy / distance;
+    if (LATE_MOVES[enemy.kind]) LATE_MOVES[enemy.kind](run, enemy);
+    else {
+      if (enemy.kind !== "out" || enemy.dash >= 0) {
+        enemy.dx = dx / distance;
+        enemy.dy = dy / distance;
+      }
+      enemy.x += enemy.dx * speed * DT;
+      enemy.y += enemy.dy * speed * DT;
     }
-    enemy.x += enemy.dx * speed * DT;
-    enemy.y += enemy.dy * speed * DT;
     if (distance > 800) {
       const angle = random(run) * TAU;
       enemy.x = run.x + cos(angle) * 455;
       enemy.y = run.y + sin(angle) * 455;
-    } else if (distance < enemy.r + 11) {
+    } else if (distance < enemy.r + 11 && enemy.kind !== "thief" && !isHidden(enemy)) {
       hurt(run);
       if (run.over) return;
     }
@@ -544,6 +682,7 @@ function spreadEnemies(enemies) {
   for (let i = 0; i < enemies.length; i++) {
     for (let j = i + 1; j < enemies.length; j++) {
       const a = enemies[i], b = enemies[j];
+      if (isHidden(a) || isHidden(b)) continue; // a cell that moves would give it away
       const dx = b.x - a.x, dy = b.y - a.y, room = (a.r + b.r) * 0.85;
       if (dx > room || dx < -room || dy > room || dy < -room) continue;
       const distance = length(dx, dy) || 1;
@@ -580,7 +719,7 @@ function nearestTo(run, { x, y }, except = null) {
   let target = null, nearest = 330;
   for (const enemy of run.enemies) {
     const distance = length(enemy.x - x, enemy.y - y) - enemy.r;
-    if (enemy !== except && !enemy.dead && distance < nearest && !isClosed(enemy)) [nearest, target] = [distance, enemy];
+    if (enemy !== except && !enemy.dead && distance < nearest && !isClosed(enemy) && !isHidden(enemy)) [nearest, target] = [distance, enemy];
   }
   return target;
 }
