@@ -340,6 +340,8 @@ panel.addEventListener("click", (event) => {
   }
   else if (button.dataset.do === "guide" || button.dataset.do === "scores") goTo(button.dataset.do);
   else if (button.dataset.do === "title") {
+    if (state === "paused" && !isSure(button, t.leaveSure)) return;
+    sound.stop();
     run = opening();
     showTitle();
   }

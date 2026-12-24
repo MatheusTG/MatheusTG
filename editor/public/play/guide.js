@@ -4,7 +4,7 @@ import { BOSSES, CHARGE, COMBOS, HEARTS, KINDS, SUPERS, TWISTS, UPGRADES, addEne
 
 export const ENTRIES = {
   basics: ["move", "cells", "hearts", "chest"],
-  enemies: ["null", "dup", "out"],
+  enemies: Object.keys(KINDS).filter((kind) => kind !== "mini" && !KINDS[kind].isBoss),
   bosses: BOSSES,
   upgrades: [...Object.keys(UPGRADES), "heal"],
   combos: Object.keys(COMBOS),
@@ -43,7 +43,7 @@ function boss(run, kind) {
 }
 
 /** `view` is how much of the field fits in the width, and `each` runs before every step. */
-const enemyScene = (kind, count) => ({ view: 440, seconds: 14, move: autopilot, each: (run) => { run.hearts = HEARTS; crowd(run, count, { kind }); } });
+const enemyScene = (kind, count, options) => ({ view: 440, seconds: 14, move: autopilot, each: (run) => { run.hearts = HEARTS; crowd(run, count, { kind, ...options }); } });
 const bossScene = (kind) => ({ view: 680, seconds: 18, move: autopilot, start: (run) => boss(run, kind), each: (run) => { run.hearts = HEARTS; } });
 const shooting = (options, count = 6) => ({ view: 480, seconds: 9, each: (run) => { run.hearts = HEARTS; crowd(run, count, options); } });
 
@@ -58,6 +58,18 @@ const SCENES = {
   null: enemyScene("null", 4),
   dup: enemyScene("dup", 2),
   out: enemyScene("out", 2),
+  cache: { ...enemyScene("cache", 2), move: around },
+  code: enemyScene("code", 2, { hp: 4 }),
+  leak: { ...enemyScene("leak", 2), seconds: 12, move: around, start: (run) => { run.untilShot = 7; } },
+  thief: {
+    ...enemyScene("thief", 1, { distance: 200 }), move: undefined, seconds: 9,
+    start: (run) => { run.untilShot = 4.5; for (let i = 0; i < 9; i++) run.cells.push({ x: Math.cos(i * 2.4) * 150, y: Math.sin(i * 2.4) * 85, pulled: false }); },
+  },
+  mimic: {
+    ...enemyScene("mimic", 0), move: around, seconds: 9,
+    start: (run) => { for (const [x, y] of [[200, 60], [60, 210]]) addEnemy(run, "mimic", x, y); for (const [x, y] of [[90, -20], [-40, 90], [180, 170]]) run.cells.push({ x, y, pulled: false }); },
+  },
+  zero: { ...enemyScene("zero", 0), view: 560, seconds: 7, move: () => [0, 6], start: (run) => { const zero = addEnemy(run, "zero", 300, -40); zero.hp = zero.full = 9; run.untilShot = 1.5; } },
   ...Object.fromEntries(BOSSES.map((kind) => [kind, bossScene(kind)])),
   rate: shooting(),
   multi: shooting(),

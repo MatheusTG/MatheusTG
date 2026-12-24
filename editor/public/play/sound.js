@@ -88,6 +88,15 @@ export function createBand(context, music, effects) {
     dup: (at) => tune(at, [69, 64], 0.05, { length: 0.08, volume: 0.1 }),
     mini: (at) => tone(effects, at, { from: 620, to: 260, length: 0.08, volume: 0.09 }),
     out: (at) => tone(effects, at, { shape: "sawtooth", from: 1200, to: 130, length: 0.2, volume: 0.1 }),
+    cache: (at) => tone(effects, at, { from: 260, to: 120, length: 0.16, volume: 0.12 }),
+    code: (at) => tune(at, [80, 73, 78], 0.035, { length: 0.05, volume: 0.09 }),
+    hop: (at) => tone(effects, at, { from: 420, to: 1500, length: 0.08, volume: 0.06 }),
+    leak: (at) => tone(effects, at, { shape: "sine", from: 520, to: 70, length: 0.26, volume: 0.22 }),
+    thief: (at) => tune(at, [76, 79, 83], 0.05, { shape: "triangle", length: 0.12, volume: 0.2 }),
+    reveal: (at) => tone(effects, at, { shape: "sawtooth", from: 160, to: 520, length: 0.14, volume: 0.13 }),
+    mimic: (at) => tone(effects, at, { shape: "sawtooth", from: 500, to: 90, length: 0.17, volume: 0.1 }),
+    rare: (at) => tune(at, [88, 92, 95, 100], 0.09, { shape: "triangle", length: 0.2, volume: 0.22 }),
+    zero: (at) => EFFECTS.boss(at),
     cell: (at, streak) => tone(effects, at, { shape: "triangle", from: hertz(76 + [0, 3, 5, 7, 10, 12, 15, 17][Math.min(streak, 7)]), length: 0.1, volume: 0.17 }),
     level: (at) => tune(at, [72, 76, 79, 84], 0.07, { length: 0.2, volume: 0.13 }),
     pick: (at) => tune(at, [79, 86], 0.06, { shape: "triangle", length: 0.14, volume: 0.25 }),
@@ -146,7 +155,7 @@ export function connect(context) {
 
 export const layersAt = (time) => (time < 20 ? 1 : time < 45 ? 2 : time < 120 ? 3 : 4);
 
-const GAPS = { shot: 0.09, null: 0.05, mini: 0.05, dup: 0.05, out: 0.06, cell: 0.035, blocked: 0.12, explosion: 0.09, link: 0.08, burst: 0.08 };
+const GAPS = { shot: 0.09, null: 0.05, mini: 0.05, dup: 0.05, out: 0.06, cache: 0.05, code: 0.05, hop: 0.08, leak: 0.06, mimic: 0.06, reveal: 0.1, cell: 0.035, blocked: 0.12, explosion: 0.09, link: 0.08, burst: 0.08 };
 
 export function createSound() {
   const wanted = read();

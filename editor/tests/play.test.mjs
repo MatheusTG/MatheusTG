@@ -254,12 +254,12 @@ test("the challenge of each day follows its rule", () => {
 });
 
 /** A quiet run with this combination and enemies in these places, each with this much health. */
-function combined(id, places, hp) {
+function combined(id, places, hp, kind = "null") {
   const run = newRun(1);
   Object.assign(run, { untilEnemy: 1e9, untilBoss: 1e9, untilShot: 1e9 });
   if (id) run.combos[id] = 1;
   for (const [x, y] of places) {
-    const enemy = addEnemy(run, "null", x, y);
+    const enemy = addEnemy(run, kind, x, y);
     enemy.hp = enemy.full = hp;
   }
   return run;
@@ -317,4 +317,114 @@ test("TRUNCATE goes from one cleaned enemy to the next, but not to the far ones"
   step(run, 0, 0);
   assert.equal(run.cleaned, 3);
   assert.equal(run.enemies.length, 1);
+});
+
+/** Runs for this long without shots, keeping the robot alive. */
+function wait(run, seconds, move = [0, 0]) {
+  for (let i = 0; i < seconds * 60; i++) { run.untilShot = 9; step(run, ...move); }
+}
+
+test("the rarer enemies only arrive after their time, each with its share", () => {
+  const met = {};
+  for (let seed = 1; seed <= 12; seed++) {
+    const run = newRun(seed);
+    run.untilBoss = 1e9;
+    while (run.time < 600) {
+      Object.assign(run, { hearts: HEARTS, xp: 0, untilShot: 9, enemies: [], bullets: [], events: [] });
+      const { arrivals, time } = run;
+      step(run, 0, 0);
+      for (const { kind } of run.arrivals > arrivals ? run.enemies : []) {
+        assert.ok(time >= KINDS[kind].from - 0.1, kind);
+        met[kind] = (met[kind] ?? 0) + 1;
+      }
+    }
+  }
+  for (const kind of ENTRIES.enemies) assert.ok(met[kind] > 0, kind);
+  assert.ok(met.null > met.cache && met.cache > met.leak && met.leak > met.mimic && met.mimic > met.thief && met.thief > met.zero);
+});
+
+test("Stale Cache goes to where the robot was", () => {
+  const run = combined(null, [[0, 60]], 5, "cache");
+  run.safe = 99;
+  wait(run, 3, [16, 0]);
+  assert.ok(run.enemies[0].x < run.x - 200);
+  assert.ok(Math.abs(run.enemies[0].y) < 20);
+  wait(run, 18);
+  assert.equal(run.enemies.length, 0); // it expires
+  assert.equal(run.score, 0);
+});
+
+test("Broken Encoding changes place when a hit doesn't clean it", () => {
+  const run = combined(null, [[200, 0]], 5, "code");
+  run.shots.push({ x: 200, y: 0, dx: 0, dy: 0, left: 1, hits: 1, met: [] });
+  step(run, 0, 0);
+  const [{ x, y, hp }] = run.enemies;
+  assert.equal(hp, 4);
+  assert.ok(Math.hypot(x - 200, y) > 5);
+  assert.ok(Math.abs(Math.hypot(x, y) - 190) < 2);
+});
+
+test("Memory Leak grows, and is worth more when it is big", () => {
+  const cleanedAfter = (seconds) => {
+    const run = combined(null, [[700, 0]], 2, "leak");
+    wait(run, seconds);
+    const [leak] = run.enemies;
+    leak.hp = 0.5;
+    run.shots.push({ x: leak.x, y: leak.y, dx: 0, dy: 0, left: 1, hits: 1, met: [] });
+    step(run, 0, 0);
+    return { size: leak.r, score: run.score };
+  };
+  const [small, big] = [cleanedAfter(0), cleanedAfter(10.5)];
+  assert.ok(big.size > small.size * 2);
+  assert.deepEqual([small.score, big.score], [20, 80]);
+});
+
+test("the Scraper never hurts, runs away with five cells and gives back twice as many", () => {
+  const run = combined(null, [[0, 0]], 5, "thief");
+  for (let i = 0; i < 8; i++) run.cells.push({ x: 160 + i * 12, y: 0, pulled: false });
+  wait(run, 3.6);
+  const [thief] = run.enemies;
+  assert.equal(run.hearts, HEARTS);
+  assert.equal(thief.loot, 5);
+  assert.equal(run.cells.length, 3);
+  thief.hp = 1;
+  run.shots.push({ x: thief.x, y: thief.y, dx: 0, dy: 0, left: 1, hits: 1, met: [] });
+  step(run, 0, 0);
+  assert.equal(run.cells.length, 3 + 10 + 1);
+
+  const free = combined(null, [[100, 0]], 5, "thief");
+  wait(free, 30);
+  assert.equal(free.enemies.length, 0);
+  assert.equal(free.cleaned, 0);
+});
+
+test("Wrong Type stays still and isn't a target until the robot gets close", () => {
+  const run = combined(null, [[200, 0]], 5, "mimic");
+  run.untilShot = 0;
+  step(run, 0, 0);
+  assert.equal(run.shots.length, 0);
+  wait(run, 1);
+  assert.equal(run.enemies[0].x, 200);
+  wait(run, 0.9, [16, 0]);
+  assert.ok(run.enemies[0].awake);
+});
+
+test("Zero-Day crosses the field once, and leaves a chest only when it is cleaned", () => {
+  const run = combined(null, [[400, 0]], 5, "zero");
+  run.y = 0;
+  wait(run, 1);
+  assert.ok(run.bullets.some((bullet) => bullet.isSpark));
+  const [zero] = run.enemies;
+  run.safe = 99;
+  wait(run, 8);
+  assert.ok(zero.dead);
+  assert.equal(run.chests.length, 0);
+  const other = combined(null, [[400, 0]], 1, "zero");
+  other.shots.push({ x: 400, y: 0, dx: 0, dy: 0, left: 1, hits: 1, met: [] });
+  step(other, 0, 0);
+  assert.equal(other.chests.length, 1);
+});
+
+test("the pause screen leads back to the main menu", () => {
+  assert.match(screens.paused(newRun(1), {}), /data-do="title"/);
 });

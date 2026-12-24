@@ -1,12 +1,12 @@
 // Draws a run on the canvas. It only reads the run, apart from taking its events.
-import { CHARGE, HEARTS, KINDS, chains, shields } from "./rules.js";
+import { CHARGE, HEARTS, KINDS, chains, isHidden, shields } from "./rules.js";
 import { bossName, t } from "./texts.js";
 
 const INK = "#1c0810", MINT = "#7ff0e2", CORAL = "#ff6b57", YELLOW = "#ffd84d";
 const VALUES = ["id", "42", "true", "Ana", "3.14", "2026", "SP", "ok"];
-const SPARKS = { null: "#d8324a", dup: "#ef7cc0", mini: "#ef7cc0", out: YELLOW, boss: CORAL, hurt: "#fff", level: MINT,
+const SPARKS = { null: "#d8324a", dup: "#ef7cc0", mini: "#ef7cc0", out: YELLOW, cache: "#c9a26b", code: "#4fc38a", hop: "#4fc38a", leak: "#5b8def", thief: "#f29b38", mimic: "#e5533d", reveal: CORAL, zero: YELLOW, boss: CORAL, hurt: "#fff", level: MINT,
   loop: "#4fc3f7", lock: YELLOW, fork: CORAL, explosion: YELLOW, angry: CORAL, chest: YELLOW, revive: MINT, absorbed: MINT, turbo: YELLOW };
-const BIG = ["boss", "loop", "lock", "fork", "angry", "level", "chest", "revive"];
+const BIG = ["zero", "boss", "loop", "lock", "fork", "angry", "level", "chest", "revive"];
 const FONT = '"Space Grotesk", system-ui, sans-serif';
 
 export function createField(canvas) {
@@ -27,6 +27,7 @@ export function createField(canvas) {
   function take(events) {
     for (const { type, x: ex, y: ey, kind, lap, points, radius, to } of events) {
       if (type === "warning") [warning, warningText] = [2.4, t.incoming(bossName(kind, lap))];
+      if (type === "rare") [warning, warningText] = [2.4, t.incoming(t.enemies[kind][0])];
       if (radius) rings.push({ x: ex, y: ey, radius, left: 0.4, color: type === "wave" ? MINT : YELLOW });
       if (to) links.push({ x: ex, y: ey, to, left: 0.18 });
       if (type === "explosion") shake = Math.max(shake, 4);
@@ -236,6 +237,19 @@ function drawZone(x, zone) {
 }
 
 function drawBullet(x, bullet) {
+  if (bullet.isSpark) {
+    x.globalAlpha = Math.min(1, bullet.left * 2);
+    x.beginPath();
+    for (let i = 0; i < 8; i++) x.lineTo(bullet.x + Math.cos((i * Math.PI) / 4) * (i % 2 ? 4 : 10), bullet.y + Math.sin((i * Math.PI) / 4) * (i % 2 ? 4 : 10));
+    x.closePath();
+    x.fillStyle = YELLOW;
+    x.fill();
+    x.lineWidth = 2;
+    x.strokeStyle = INK;
+    x.stroke();
+    x.globalAlpha = 1;
+    return;
+  }
   dot(x, bullet.x, bullet.y, 8, INK);
   dot(x, bullet.x, bullet.y, 6, "#4fc3f7");
   dot(x, bullet.x - 1.5, bullet.y - 1.5, 2.5, "#fff");
@@ -392,6 +406,86 @@ const DRAWINGS = {
     x.restore();
     eyes(x, 0, 3.6, 4.6);
   },
+  cache(x, enemy, wave, paint) {
+    if (enemy.left < 2) x.globalAlpha = Math.max(0, enemy.left / 2);
+    box(x, -11, -21 + wave, 22, 10, 3, paint("#e6cfa4"), INK);
+    box(x, -15, -15, 30, 30, 5, paint("#c9a26b"), INK);
+    eyes(x, -3, 4.5, 6);
+    x.beginPath(); // the hand of an old clock
+    x.arc(0, 8, 4, 0, 5);
+    x.stroke();
+  },
+  code(x, enemy, wave, paint) {
+    const isBack = !(enemy.wait > 0);
+    if (!isBack) x.globalAlpha = 0.55;
+    box(x, -19, -14 + wave, 38, 28, 7, paint("#4fc38a"), INK);
+    eyes(x, -5 + wave, 3.8, 7);
+    x.fillStyle = INK;
+    x.font = "700 12px monospace";
+    x.fillText(isBack ? "Ã©" : "?#¿", 0, 7 + wave);
+    x.globalAlpha = 1;
+  },
+  leak(x, enemy, wave, paint) {
+    const { r } = enemy;
+    x.scale(1 + wave * 0.03, 1 - wave * 0.03);
+    x.beginPath();
+    x.moveTo(0, -r * 1.35);
+    x.bezierCurveTo(r * 0.5, -r * 0.7, r, -r * 0.3, r, r * 0.15);
+    x.arc(0, r * 0.1, r, 0, Math.PI);
+    x.bezierCurveTo(-r, -r * 0.3, -r * 0.5, -r * 0.7, 0, -r * 1.35);
+    x.fillStyle = paint("#5b8def");
+    x.fill();
+    x.strokeStyle = INK;
+    x.stroke();
+    eyes(x, 0, r * 0.27, r * 0.38);
+    if (r < 18) return;
+    x.fillStyle = enemy.flash > 0 ? INK : "#fff";
+    x.font = `700 ${Math.min(12, r * 0.4)}px monospace`;
+    x.fillText(`${Math.round((r * r) / 3)} MB`, 0, r * 0.6);
+  },
+  thief(x, enemy, wave, paint) {
+    box(x, 4, -9, 20, 22, 7, paint("#a8692a"), INK);
+    if (enemy.loot) {
+      x.fillStyle = "#fff";
+      x.font = "700 12px monospace";
+      x.fillText(enemy.loot, 17, 2);
+    }
+    for (const side of [-9, 3]) box(x, side, 12, 6, 6 + wave * 2, 2, INK);
+    box(x, -15, -15, 27, 28, 8, paint("#f29b38"), INK);
+    box(x, -15, -10, 27, 10, 2, INK);
+    eyes(x, -5, 3.6, 5.5, -2);
+  },
+  mimic(x, enemy, wave, paint) {
+    x.scale(1 + wave * 0.05, 1 - wave * 0.05);
+    box(x, -15, -16, 30, 30, 6, paint("#e5533d"), INK);
+    eyes(x, -6, 4.5, 6.5);
+    x.beginPath();
+    for (let i = 0; i <= 6; i++) x.lineTo(-11 + i * 3.7, i % 2 ? 9 : 3);
+    x.lineTo(11, 12);
+    x.lineTo(-11, 12);
+    x.closePath();
+    x.fillStyle = "#fff";
+    x.fill();
+    x.lineWidth = 1.5;
+    x.stroke();
+  },
+  zero(x, enemy, wave, paint, time) {
+    dot(x, 0, 0, 26 + wave * 3, "#ffd84d44");
+    x.save();
+    x.rotate(Math.sin(time * 9) * 0.12);
+    for (const [size, color] of [[1, INK], [0.78, paint(YELLOW)]]) {
+      x.beginPath();
+      for (const [px, py] of [[0, -22], [17, -9], [17, 9], [0, 22], [-17, 9], [-17, -9]]) x.lineTo(px * size, py * size);
+      x.closePath();
+      x.fillStyle = color;
+      x.fill();
+    }
+    x.restore();
+    eyes(x, -4, 4, 5.5);
+    x.fillStyle = INK;
+    x.font = "700 12px monospace";
+    x.fillText("0", 0, 8);
+  },
   boss(x, enemy, wave, paint, time) {
     const isAiming = enemy.anger && enemy.wait < 0.7;
     x.translate(isAiming ? Math.sin(time * 70) * 3 : 0, wave * 2);
@@ -487,6 +581,11 @@ const DRAWINGS = {
 };
 
 function drawEnemy(x, enemy, time) {
+  if (isHidden(enemy)) {
+    drawCell(x, enemy, time);
+    if (Math.sin(time * 3 + enemy.id) > 0.93) dot(x, enemy.x, enemy.y, 3.5, CORAL); // what gives it away
+    return;
+  }
   x.save();
   x.translate(enemy.x, enemy.y);
   shadow(x, enemy.r + 3, enemy.r * 0.9, enemy.r * 0.28);
@@ -506,13 +605,13 @@ function drawEnemy(x, enemy, time) {
   x.restore();
 }
 
-const PORTRAIT = { null: 23, dup: 23, out: 23, boss: 50, loop: 50, lock: 42, fork: 58 };
+const PORTRAIT = { null: 23, dup: 23, out: 23, cache: 25, code: 23, leak: 23, thief: 26, mimic: 22, zero: 28, boss: 50, loop: 50, lock: 42, fork: 58 };
 
 /** An enemy standing still, to fill a small square canvas. */
 export function drawPortrait(canvas, kind) {
   const x = canvas.getContext("2d"), zoom = canvas.width / 2 / PORTRAIT[kind];
   x.scale(zoom, zoom);
-  const enemy = { kind, id: 0, x: PORTRAIT[kind], y: PORTRAIT[kind] + (kind === "fork" ? 14 : 0), r: KINDS[kind].r, hp: 1, full: 1, flash: 0, dash: 1, pair: { alive: 1 } };
+  const enemy = { kind, id: 0, x: PORTRAIT[kind], y: PORTRAIT[kind] + (kind === "fork" ? 14 : 0), r: KINDS[kind].r, hp: 1, full: 1, flash: 0, dash: 1, awake: true, pair: { alive: 1 } };
   drawEnemy(x, enemy, 0);
 }
 
