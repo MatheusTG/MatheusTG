@@ -6,21 +6,22 @@ export const HEARTS = 5;
 const DT = 1 / 60;
 const TAU = 6.283185307179586;
 
-// `from` is the second when a kind starts to show up.
+// `from` is the second when a kind starts to show up, and `stages` how many times a boss gets angrier.
 export const KINDS = {
   null: { r: 15, hp: 1, speed: 58, points: 10, from: 0 },
   dup: { r: 17, hp: 2, speed: 52, points: 15, from: 20 },
   mini: { r: 10, hp: 1, speed: 86, points: 5 },
   out: { r: 13, hp: 2, speed: 64, points: 25, from: 45 },
-  boss: { r: 42, hp: 24, speed: 44, points: 300, isBoss: true },
-  loop: { r: 34, hp: 26, speed: 190, points: 600, isBoss: true },
-  lock: { r: 27, hp: 17, speed: 46, points: 400, isBoss: true },
-  fork: { r: 40, hp: 30, speed: 52, points: 1000, isBoss: true },
+  boss: { r: 42, hp: 24, speed: 44, points: 300, isBoss: true, stages: 1 },
+  loop: { r: 34, hp: 28, speed: 190, points: 600, isBoss: true, stages: 2 },
+  lock: { r: 27, hp: 48, speed: 46, points: 400, isBoss: true, stages: 1 },
+  fork: { r: 40, hp: 310, speed: 52, points: 1000, isBoss: true, stages: 3 },
 };
 
-// They come in this order, one every 75 seconds, and then start again with more health.
+// From the weakest to the strongest. Then they start again as a stronger version.
 export const BOSSES = ["boss", "loop", "lock", "fork"];
-export const BETWEEN_BOSSES = 75;
+const BEFORE_BOSS = [75, 75, 80, 90]; // seconds without a boss before each one, and the last for the others
+const GUARD = 1.4; // seconds that nothing hurts a boss when it gets angrier
 
 const cooldown = (level) => 0.46 * power(0.86, level);
 const pace = (level) => 1 + 0.1 * level;
@@ -87,20 +88,27 @@ export function newRun(seed) {
     level: 1, xp: 0, need: 4, choices: null,
     upgrades: Object.fromEntries(Object.keys(UPGRADES).map((id) => [id, 0])),
     enemies: [], shots: [], cells: [], nextId: 1,
-    untilShot: 0.4, untilEnemy: 0.5, untilBoss: BETWEEN_BOSSES,
+    untilShot: 0.4, untilEnemy: 0.5, untilBoss: BEFORE_BOSS[0],
     bosses: 0, calm: 0, bullets: [], zones: [], chests: [], replicas: [],
     supers: Object.fromEntries(Object.keys(SUPERS).map((id) => [id, 0])),
     untilBlast: 0, untilFirewall: 0, untilTurbo: 0, turbo: 0,
   };
 }
 
-// Enemies double their health every 75 seconds after the third minute, and bosses every 150, so every run ends.
-const toughness = (time, isBoss) =>
-  (1 + (time / 100) * Math.sqrt(time / 100)) * doubling(Math.max(0, time - 180) / (isBoss ? 150 : 75));
+// Enemies double their health every 75 seconds after the third minute, so every run ends.
+const toughness = (time) => (1 + (time / 100) * Math.sqrt(time / 100)) * doubling(Math.max(0, time - 180) / 75);
+
+/** Grows with the square root of the firepower: upgrades always help, but no boss melts. After the first four, each has a tenth more. */
+function bossHealth(run, kind, lap) {
+  const { dmg, multi, rate } = run.upgrades;
+  const firepower = (1 + dmg) * (1 + multi) * (cooldown(0) / cooldown(rate));
+  const base = lap === 1 ? KINDS[kind].hp : (KINDS.fork.hp * power(1.1, run.bosses - BOSSES.length)) / (kind === "lock" ? 2 : 1);
+  return Math.ceil(base * Math.sqrt(firepower));
+}
 
 export function addEnemy(run, kind, x, y) {
   const base = KINDS[kind];
-  const hp = Math.ceil(base.hp * toughness(run.time, base.isBoss));
+  const hp = Math.ceil(base.hp * (base.isBoss ? 1 : toughness(run.time)));
   const enemy = {
     id: run.nextId++, kind, x, y, r: base.r, hp, full: hp,
     speed: base.speed * (1 + Math.min(1.6, run.time / 420)),
@@ -123,13 +131,16 @@ function damage(run, enemy, amount = 1 + run.upgrades.dmg) {
     run.events.push({ type: "blocked", x: enemy.x, y: enemy.y });
     return;
   }
+  if (enemy.guard > 0) return;
+  const before = enemy.hp;
   enemy.hp -= amount;
   enemy.flash = 0.12;
+  if (enemy.lap && getAngrier(run, enemy, before)) return;
   if (enemy.hp > 0) return;
   enemy.dead = true;
   run.cleaned++;
-  run.score += KINDS[enemy.kind].points;
-  run.events.push({ type: enemy.kind, x: enemy.x, y: enemy.y });
+  run.score += KINDS[enemy.kind].points * (enemy.lap ?? 1);
+  run.events.push({ type: enemy.kind, x: enemy.x, y: enemy.y, lap: enemy.lap });
   if (enemy.kind === "dup") for (const side of [-14, 14]) addEnemy(run, "mini", enemy.x + side, enemy.y);
   if (enemy.pair) enemy.pair.alive--;
   if (KINDS[enemy.kind].isBoss) {
@@ -137,6 +148,27 @@ function damage(run, enemy, amount = 1 + run.upgrades.dmg) {
     for (let i = 0; i < 12; i++) addCell(run, enemy.x + random(run) * 80 - 40, enemy.y + random(run) * 80 - 40);
   } else if (enemy.kind !== "mini") addCell(run, enemy.x, enemy.y);
 }
+
+/** At each part of its health a boss stops taking damage for a moment and calls for help. Says whether it did. */
+function getAngrier(run, enemy, before) {
+  const { stages } = KINDS[enemy.kind];
+  const limit = Math.ceil(enemy.full * (1 - (enemy.anger + 1) / (stages + 1)));
+  if (enemy.anger === stages || before <= limit || enemy.hp > limit) return false;
+  enemy.hp = limit;
+  enemy.anger++;
+  enemy.guard = GUARD;
+  const [kind, count] = { boss: ["null", 6], loop: ["out", 2], lock: ["dup", 2], fork: ["mini", [0, 2, 4, 8][enemy.anger]] }[enemy.kind];
+  const total = count + 2 * (enemy.lap - 1);
+  for (let i = 0; i < total; i++) {
+    const angle = (i * TAU) / total;
+    addEnemy(run, kind, enemy.x + cos(angle) * (enemy.r + 24), enemy.y + sin(angle) * (enemy.r + 24));
+  }
+  run.events.push({ type: "angry", x: enemy.x, y: enemy.y });
+  return true;
+}
+
+/** How much faster a boss attacks. */
+const fury = (enemy) => 1 + 0.2 * enemy.anger + 0.2 * Math.min(3, enemy.lap - 1);
 
 const addCell = (run, x, y) => run.cells.push({ x, y, pulled: false });
 
@@ -183,9 +215,9 @@ function callEnemies(run) {
     const kind = run.time > KINDS.out.from && luck < 0.2 ? "out" : run.time > KINDS.dup.from && luck < 0.48 ? "dup" : "null";
     if (run.enemies.length < 130) addFarAway(run, kind, 455);
   }
-  run.untilBoss -= DT;
+  if (!run.enemies.some((enemy) => enemy.lap)) run.untilBoss -= DT;
   if (run.untilBoss <= 0) {
-    run.untilBoss = BETWEEN_BOSSES;
+    run.untilBoss = BEFORE_BOSS[Math.min(run.bosses + 1, BEFORE_BOSS.length - 1)];
     run.calm = 25; // fewer enemies while the boss is new
     callBoss(run);
   }
@@ -204,41 +236,64 @@ function callBoss(run) {
     const pair = { x, y, angle, open: 1, untilSwap: 3, alive: 2, tick: 0 };
     parts.forEach((part, i) => Object.assign(part, { pair, side: i ? 1 : -1 }));
   }
-  for (const part of parts) Object.assign(part, { lap, wait: 2, angle: angle + TAU / 2, turn: 0, waves: 0 });
+  const hp = bossHealth(run, kind, lap);
+  for (const part of parts) Object.assign(part, { lap, hp, full: hp, anger: 0, guard: 0, wait: 2, angle: angle + TAU / 2, turn: 0 });
   run.events.push({ type: "warning", kind, lap });
 }
 
-/** Circles around the robot and shoots, one time at it and the next time everywhere. */
-function moveLoop(run, enemy) {
-  enemy.angle += 0.75 * DT;
-  const dx = run.x + cos(enemy.angle) * 215 - enemy.x, dy = run.y + sin(enemy.angle) * 215 - enemy.y;
-  const distance = length(dx, dy) || 1, pace = Math.min(enemy.speed * DT, distance);
-  enemy.x += (dx / distance) * pace;
-  enemy.y += (dy / distance) * pace;
-  enemy.wait -= DT;
-  if (enemy.wait > 0) return;
-  enemy.wait = 2.3;
-  enemy.turn++;
+/** Walks to the robot. Once angry, it also stops, aims and rushes in a straight line. */
+function moveTable(run, enemy) {
+  if (enemy.anger) enemy.wait -= DT * fury(enemy);
+  if (enemy.wait < -0.5) enemy.wait = 3.4;
+  const isAiming = enemy.wait >= 0 && enemy.wait < 0.7;
+  if (enemy.wait >= 0) {
+    const dx = run.x - enemy.x, dy = run.y - enemy.y, distance = length(dx, dy) || 1;
+    enemy.dx = dx / distance;
+    enemy.dy = dy / distance;
+  }
+  const speed = enemy.wait < 0 ? 430 : isAiming ? 0 : enemy.speed;
+  enemy.x += enemy.dx * speed * DT;
+  enemy.y += enemy.dy * speed * DT;
+}
+
+function fire(run, enemy, count, spread) {
   const tx = run.x - enemy.x, ty = run.y - enemy.y, far = length(tx, ty) || 1;
-  const count = enemy.turn % 2 ? 5 : 12;
   for (let i = 0; i < count; i++) {
-    const turn = enemy.turn % 2 ? (i - 2) * 0.22 : (i * TAU) / count;
+    const turn = spread ? (i - (count - 1) / 2) * spread : (i * TAU) / count;
     const c = cos(turn), s = sin(turn);
     run.bullets.push({ x: enemy.x, y: enemy.y, dx: (tx * c - ty * s) / far, dy: (tx * s + ty * c) / far, left: 3.6 });
   }
   run.events.push({ type: "volley", x: enemy.x, y: enemy.y });
 }
 
-/** Two padlocks tied by a chain that hurts. Only the open one can be damaged. */
+/** More bullets as it gets angrier and in each version, always with room to pass between them. */
+const extra = (enemy) => enemy.anger + Math.min(3, enemy.lap - 1);
+
+/** Circles around the robot and shoots, one time at it and the next time everywhere. */
+function moveLoop(run, enemy) {
+  enemy.angle += (enemy.anger % 2 ? -0.75 : 0.75) * fury(enemy) * DT;
+  const dx = run.x + cos(enemy.angle) * 215 - enemy.x, dy = run.y + sin(enemy.angle) * 215 - enemy.y;
+  const distance = length(dx, dy) || 1, pace = Math.min(enemy.speed * DT, distance);
+  enemy.x += (dx / distance) * pace;
+  enemy.y += (dy / distance) * pace;
+  enemy.wait -= DT;
+  if (enemy.wait > 0) return;
+  enemy.wait = 2.3 / fury(enemy);
+  enemy.turn++;
+  if (enemy.turn % 2) fire(run, enemy, 5 + Math.min(4, extra(enemy)), 0.22);
+  else fire(run, enemy, 12 + 2 * Math.min(3, extra(enemy)));
+}
+
+/** Two padlocks tied by a chain that hurts. Only the open one can be damaged, and the last one starts to shoot. */
 function moveLock(run, enemy) {
   const { pair } = enemy;
   if (pair.tick !== run.ticks) {
     pair.tick = run.ticks;
     const dx = run.x - pair.x, dy = run.y - pair.y, distance = length(dx, dy) || 1;
-    const speed = enemy.speed * (pair.alive === 1 ? 1.7 : 1);
+    const speed = enemy.speed * (pair.alive === 1 ? 1.7 : fury(enemy));
     pair.x += (dx / distance) * speed * DT;
     pair.y += (dy / distance) * speed * DT;
-    pair.angle += 0.65 * DT;
+    pair.angle += 0.65 * fury(enemy) * DT;
     pair.untilSwap -= DT;
     if (pair.untilSwap <= 0) {
       pair.untilSwap = 3;
@@ -250,32 +305,29 @@ function moveLock(run, enemy) {
   const x = pair.x + cos(pair.angle) * reach * enemy.side, y = pair.y + sin(pair.angle) * reach * enemy.side;
   enemy.x += (x - enemy.x) * 0.15;
   enemy.y += (y - enemy.y) * 0.15;
+  if (pair.alive === 2) return;
+  enemy.wait -= DT;
+  if (enemy.wait > 0) return;
+  enemy.wait = 2.2 / fury(enemy);
+  fire(run, enemy, 8 + 2 * Math.min(3, extra(enemy)));
 }
 
-/** Marks the floor before each explosion, and lets out more and more copies as it is damaged. */
+/** Marks the floor before each explosion. */
 function moveFork(run, enemy) {
   const dx = run.x - enemy.x, dy = run.y - enemy.y, distance = length(dx, dy) || 1;
   enemy.x += (dx / distance) * enemy.speed * DT;
   enemy.y += (dy / distance) * enemy.speed * DT;
-  if (enemy.waves < 3 && enemy.hp < enemy.full * (0.75 - enemy.waves * 0.25)) {
-    enemy.waves++;
-    const count = [0, 2, 4, 8][enemy.waves];
-    for (let i = 0; i < count; i++) {
-      const angle = (i * TAU) / count;
-      addEnemy(run, "mini", enemy.x + cos(angle) * 60, enemy.y + sin(angle) * 60);
-    }
-  }
   enemy.wait -= DT;
   if (enemy.wait > 0) return;
-  enemy.wait = 2.6;
+  enemy.wait = 2.6 / fury(enemy);
   run.zones.push({ x: run.x, y: run.y, r: 64, left: 1.15 });
-  for (let i = enemy.hp < enemy.full / 2 ? 4 : 2; i > 0; i--) {
+  for (let i = 2 + Math.min(4, extra(enemy)); i > 0; i--) {
     const angle = random(run) * TAU, away = 90 + random(run) * 90;
     run.zones.push({ x: run.x + cos(angle) * away, y: run.y + sin(angle) * away, r: 64, left: 1.15 + i * 0.12 });
   }
 }
 
-const BOSS_MOVES = { loop: moveLoop, lock: moveLock, fork: moveFork };
+const BOSS_MOVES = { boss: moveTable, loop: moveLoop, lock: moveLock, fork: moveFork };
 
 /** Takes a heart, unless something protects the robot. */
 function hurt(run) {
@@ -393,6 +445,7 @@ function moveEnemies(run) {
     let speed = enemy.speed;
     enemy.flash -= DT;
     enemy.shielded -= DT;
+    if (enemy.guard > 0) enemy.guard -= DT;
     if (BOSS_MOVES[enemy.kind]) {
       BOSS_MOVES[enemy.kind](run, enemy);
       if (distance < enemy.r + 11) hurt(run);

@@ -5,8 +5,8 @@ import { bossName, t } from "./texts.js";
 const INK = "#1c0810", MINT = "#7ff0e2", CORAL = "#ff6b57", YELLOW = "#ffd84d";
 const VALUES = ["id", "42", "true", "Ana", "3.14", "2026", "SP", "ok"];
 const SPARKS = { null: "#d8324a", dup: "#ef7cc0", mini: "#ef7cc0", out: YELLOW, boss: CORAL, hurt: "#fff", level: MINT,
-  loop: "#4fc3f7", lock: YELLOW, fork: CORAL, explosion: YELLOW, chest: YELLOW, revive: MINT, absorbed: MINT, turbo: YELLOW };
-const BIG = ["boss", "loop", "lock", "fork", "level", "chest", "revive"];
+  loop: "#4fc3f7", lock: YELLOW, fork: CORAL, explosion: YELLOW, angry: CORAL, chest: YELLOW, revive: MINT, absorbed: MINT, turbo: YELLOW };
+const BIG = ["boss", "loop", "lock", "fork", "angry", "level", "chest", "revive"];
 const FONT = '"Space Grotesk", system-ui, sans-serif';
 
 export function createField(canvas) {
@@ -29,6 +29,7 @@ export function createField(canvas) {
       if (type === "warning") [warning, warningText] = [2.4, t.incoming(bossName(kind, lap))];
       if (radius) rings.push({ x: ex, y: ey, radius, left: 0.4, color: type === "wave" ? MINT : YELLOW });
       if (type === "explosion") shake = Math.max(shake, 4);
+      if (type === "angry") shake = 9;
       if (!SPARKS[type]) continue;
       if (type === "hurt") shake = 9;
       if (KINDS[type]?.isBoss) shake = 12;
@@ -36,7 +37,7 @@ export function createField(canvas) {
         const angle = Math.random() * 7, speed = 50 + Math.random() * 140;
         sparks.push({ x: ex, y: ey, dx: Math.cos(angle) * speed, dy: Math.sin(angle) * speed, left: 0.5, color: SPARKS[type] });
       }
-      if (KINDS[type]) sparks.push({ x: ex, y: ey - 14, dx: 0, dy: -40, left: 0.6, color: "#fff", text: `+${KINDS[type].points}` });
+      if (KINDS[type]) sparks.push({ x: ex, y: ey - 14, dx: 0, dy: -40, left: 0.6, color: "#fff", text: `+${KINDS[type].points * (lap ?? 1)}` });
     }
     events.length = 0;
     sparks = sparks.slice(-220);
@@ -356,9 +357,10 @@ const DRAWINGS = {
     x.restore();
     eyes(x, 0, 3.6, 4.6);
   },
-  boss(x, enemy, wave, paint) {
-    x.translate(0, wave * 2);
-    box(x, -44, -40, 88, 80, 10, paint("#7a1f35"), INK);
+  boss(x, enemy, wave, paint, time) {
+    const isAiming = enemy.anger && enemy.wait < 0.7;
+    x.translate(isAiming ? Math.sin(time * 70) * 3 : 0, wave * 2);
+    box(x, -44, -40, 88, 80, 10, paint(isAiming ? YELLOW : "#7a1f35"), INK);
     for (let column = 0; column < 4; column++) {
       for (let row = 0; row < 4; row++) {
         const color = (column * 3 + row * 5) % 7 === 1 ? CORAL : row ? "#f6d9d2" : "#c4203a";
@@ -458,7 +460,14 @@ function drawEnemy(x, enemy, time) {
   x.textBaseline = "middle";
   x.font = "700 10px monospace";
   const paint = (color) => (enemy.flash > 0 ? "#fff" : color);
+  if (enemy.anger) dot(x, 0, 0, enemy.r * 1.35 + Math.sin(time * 9) * 4, "#ff6b5740");
   DRAWINGS[enemy.kind](x, enemy, Math.sin(time * 7 + enemy.id), paint, time);
+  if (enemy.guard > 0) {
+    dot(x, 0, 0, enemy.r * 1.5, "#ffffff26");
+    x.lineWidth = 4;
+    x.strokeStyle = "#fff";
+    x.stroke();
+  }
   x.restore();
 }
 

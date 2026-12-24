@@ -162,3 +162,39 @@ test("the scores start from the record of the previous version, and survive what
   assert.deepEqual(scores.read(storageWith({ "data-keeper-runs": "{oops" })), []);
   assert.deepEqual(scores.read(null), []);
 });
+
+test("each boss has more health than the one before, also when they come back", () => {
+  const health = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((number) => facing(number).enemies.reduce((sum, { hp }) => sum + hp, 0));
+  assert.deepEqual(health, [...health].sort((a, b) => a - b));
+  assert.equal(new Set(health).size, health.length);
+});
+
+test("no shot is strong enough to skip the stages of a boss", () => {
+  for (const [number, kind] of BOSSES.entries()) {
+    const run = facing(number);
+    const [, open] = kind === "lock" ? run.enemies : [null, run.enemies[0]];
+    let stages = 0;
+    for (let i = 0; i < 2000 && !open.dead; i++) {
+      if (kind === "lock") open.pair.untilSwap = 9;
+      Object.assign(run, { safe: 99, untilShot: 9, choices: null });
+      if (open.guard <= 0) run.shots = [{ x: open.x, y: open.y, dx: 0, dy: 0, left: 1, hits: 1, met: [] }];
+      run.upgrades.dmg = 9999;
+      const { anger } = open;
+      step(run, 0, 0);
+      if (open.anger > anger) stages++;
+      if (stages < KINDS[kind].stages) assert.ok(!open.dead, kind);
+    }
+    assert.equal(stages, KINDS[kind].stages, kind);
+    assert.ok(open.dead, kind);
+  }
+});
+
+test("the next boss waits until this one is defeated", () => {
+  const run = facing(0);
+  const { untilBoss } = run;
+  for (let i = 0; i < 60; i++) { run.safe = 9; run.untilShot = 9; step(run, 0, 0); }
+  assert.equal(run.untilBoss, untilBoss);
+  run.enemies = [];
+  step(run, 0, 0);
+  assert.ok(run.untilBoss < untilBoss);
+});

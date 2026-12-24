@@ -32,7 +32,7 @@ const en = {
   about: {
     basics: "What you need to know before the first run.",
     enemies: "They get faster and tougher as time goes by.",
-    bosses: "A new one every 75 seconds. After the fourth they come back stronger.",
+    bosses: "Each one is stronger than the last. As they lose health, they are protected for a moment and come back angrier.",
     upgrades: "Each new level lets you pick one of three.",
     supers: "A defeated boss leaves a chest, where you pick one of up to three.",
   },
@@ -40,6 +40,7 @@ const en = {
   pointsEach: (points) => `${points} points for each padlock`,
   from: (time) => `From ${time}`,
   start: "From the start",
+  bossOf: (number, count) => `Boss ${number} of ${count}`,
   seeLevel: (level) => `See level ${level}`,
   basics: {
     move: ["Walk", "Use WASD, the arrows or your finger. The robot shoots the closest enemy by itself, so your job is to stay out of the way."],
@@ -53,10 +54,10 @@ const en = {
     out: ["Outlier", "A value far away from all the others. It stops, turns yellow and rushes in a straight line.", "When it turns yellow, step to the side: it can't turn while it rushes."],
   },
   bosses: {
-    boss: ["Corrupted Table", "A whole table gone bad: big, slow and always after you.", "Walk in wide circles around it and watch the small enemies."],
-    loop: ["Infinite Loop", "A program that never stops. It circles around you and shoots, first at you and then everywhere.", "Look for the gaps between the bullets and go through them."],
-    lock: ["Deadlock", "Two processes, each waiting for the other. The chain between them hurts, and only the open yellow padlock takes damage.", "They swap every 3 seconds. Stay away from the chain, which keeps turning."],
-    fork: ["Fork Bomb", "A program that copies itself until the computer stops. It marks the floor before each explosion and lets out 2, 4 and 8 copies as it gets hurt.", "Leave the red circles before they fill up."],
+    boss: ["Corrupted Table", "A whole table gone bad: big, slow and always after you. At half its health, it calls NULLs and starts to rush.", "When it shakes and turns yellow, step to the side: it is about to rush."],
+    loop: ["Infinite Loop", "A program that never stops. It circles around you and shoots, first at you and then everywhere. Each time it gets angry, it turns around and shoots more.", "Look for the gaps between the bullets and go through them."],
+    lock: ["Deadlock", "Two processes, each waiting for the other. The chain between them hurts, and only the open yellow padlock takes damage. The last one left starts to shoot.", "They swap every 3 seconds. Stay away from the chain, which keeps turning."],
+    fork: ["Fork Bomb", "A program that copies itself until the computer stops. It marks the floor before each explosion and lets out 2, 4 and 8 copies as it gets hurt, with more explosions each time.", "Leave the red circles before they fill up."],
   },
   upgrades: {
     rate: ["Shoot faster", (n) => `${n.toFixed(1)} shots/s`],
@@ -125,7 +126,7 @@ const pt = {
   about: {
     basics: "O que você precisa saber antes da primeira partida.",
     enemies: "Eles ficam mais rápidos e resistentes com o tempo.",
-    bosses: "Um novo a cada 75 segundos. Depois do quarto, eles voltam mais fortes.",
+    bosses: "Cada um é mais forte que o anterior. Ao perder vida, ficam protegidos por um momento e voltam mais bravos.",
     upgrades: "A cada novo nível, você escolhe uma entre três.",
     supers: "O chefe derrotado deixa um baú, onde você escolhe um entre até três.",
   },
@@ -133,6 +134,7 @@ const pt = {
   pointsEach: (points) => `${points} pontos por cadeado`,
   from: (time) => `A partir de ${time}`,
   start: "Desde o início",
+  bossOf: (number, count) => `Chefe ${number} de ${count}`,
   seeLevel: (level) => `Ver o nível ${level}`,
   basics: {
     move: ["Andar", "Use WASD, as setas ou o dedo. O robô atira sozinho no inimigo mais próximo, então o seu trabalho é não ser atingido."],
@@ -146,10 +148,10 @@ const pt = {
     out: ["Outlier", "Um valor muito distante dos outros. Ele para, fica amarelo e dispara em linha reta.", "Quando ficar amarelo, saia para o lado: ele não faz curva na arrancada."],
   },
   bosses: {
-    boss: ["Tabela Corrompida", "Uma tabela inteira estragada: grande, lenta e sempre atrás de você.", "Ande em círculos grandes ao redor dela e cuidado com os inimigos pequenos."],
-    loop: ["Loop Infinito", "Um programa que nunca para. Gira ao seu redor e atira, ora em você, ora para todos os lados.", "Procure os espaços entre as balas e passe por eles."],
-    lock: ["Deadlock", "Dois processos, cada um esperando o outro. A corrente entre eles machuca, e só o cadeado aberto, amarelo, leva dano.", "Eles se alternam a cada 3 segundos. Fique longe da corrente, que não para de girar."],
-    fork: ["Fork Bomb", "Um programa que se copia até travar o computador. Marca o chão antes de cada explosão e solta 2, 4 e 8 cópias conforme perde vida.", "Saia dos círculos vermelhos antes que eles se encham."],
+    boss: ["Tabela Corrompida", "Uma tabela inteira estragada: grande, lenta e sempre atrás de você. Na metade da vida, chama NULLs e começa a dar arrancadas.", "Quando ela tremer e ficar amarela, saia para o lado: a arrancada vem logo depois."],
+    loop: ["Loop Infinito", "Um programa que nunca para. Gira ao seu redor e atira, ora em você, ora para todos os lados. Cada vez que fica bravo, inverte o giro e atira mais.", "Procure os espaços entre as balas e passe por eles."],
+    lock: ["Deadlock", "Dois processos, cada um esperando o outro. A corrente entre eles machuca, e só o cadeado aberto, amarelo, leva dano. O último que sobra começa a atirar.", "Eles se alternam a cada 3 segundos. Fique longe da corrente, que não para de girar."],
+    fork: ["Fork Bomb", "Um programa que se copia até travar o computador. Marca o chão antes de cada explosão e solta 2, 4 e 8 cópias conforme perde vida, com mais explosões a cada vez.", "Saia dos círculos vermelhos antes que eles se encham."],
   },
   upgrades: {
     rate: ["Atira mais rápido", (n) => `${n.toFixed(1).replace(".", ",")} tiros/s`],
