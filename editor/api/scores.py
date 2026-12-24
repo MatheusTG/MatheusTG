@@ -26,6 +26,8 @@ class handler(Handler):
         self.reply_json(200, {
             "me": me and me.name,
             "ticket": players.create_ticket(now()),
+            "daily": players.create_daily(now()),
+            "today": [describe(row) for row in ranking.best_of_day(db, ranking.day_of(now()), account)],
             "all": [describe(row) for row in ranking.best(db, account)],
             "week": [describe(row) for row in ranking.best(db, account, ranking.week_of(now()))],
         } | more)
@@ -33,7 +35,11 @@ class handler(Handler):
     def post(self, body):
         match body:
             case {"ticket": str(ticket), "log": list(log), "score": int(score)}:
-                self.receive(ticket, log, score)
+                seed, age = players.open_ticket(ticket, now())
+                self.receive(seed, age, log, score)
+            case {"daily": str(ticket), "log": list(log), "score": int(score)}:
+                seed, age, day = players.open_daily(ticket, now())
+                self.receive(seed, age, log, score, day)
             case {"block": int(account)} if self.is_owner:
                 with connect() as db:
                     ranking.block(db, account)
@@ -50,12 +56,11 @@ class handler(Handler):
     def sign_out(self):
         self.reply(204, headers=[("Set-Cookie", cookie("player", "", 0))])
 
-    def receive(self, ticket, log, score):
+    def receive(self, seed, age, log, score, day=None):
         player = self.player
         if not player:
             self.reply_json(401, {"error": "sign in first"})
             return
-        seed, age = players.open_ticket(ticket, now())
         try:
             with connect() as db:  # in a transaction of its own, so a wrong run also counts
                 may_send = ranking.knock(db, player, now())
@@ -65,12 +70,15 @@ class handler(Handler):
         if not may_send:
             self.reply_json(403, {"error": "this account can't enter the ranking"})
             return
-        result = players.replay(seed, log)
+        result = players.replay(seed, log, day and day.weekday())
         if result is None or result["seconds"] > age + players.SLACK:
             raise ValueError("nobody could have played this run")
         if result["score"] != score:  # the page was open since before the rules changed
             self.reply_json(409, {"error": "the game has changed"})
             return
         with connect() as db:
-            ranking.save(db, player, seed, result, now())
+            if day:
+                ranking.save_daily(db, player, day, result, now())
+            else:
+                ranking.save(db, player, seed, result, now())
             self.show(db)

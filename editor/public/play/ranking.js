@@ -5,9 +5,11 @@ export const SIGN_IN = "api/login?to=game";
 export function createRanking(storage, ask = (...request) => fetch(...request)) {
   let board = null; // what the server said last
   let ticket = null; // for the next run
+  let endsAt = 0; // when the challenge of today does
 
   function take(answer) {
     ticket = answer.ticket;
+    endsAt = Date.now() + answer.daily.left * 1000;
     board = answer;
   }
 
@@ -24,6 +26,12 @@ export function createRanking(storage, ask = (...request) => fetch(...request)) 
         if (response.ok) take(await response.json());
       } catch { /* no server here, or no connection */ }
     },
+
+    /** The challenge of today, or null if it is not known, as when the page stayed open since yesterday. */
+    get daily() { return board && Date.now() < endsAt ? board.daily : null; },
+
+    /** Seconds until the next challenge. */
+    get left() { return Math.max(0, (endsAt - Date.now()) / 1000); },
 
     /** Each ticket is for one run. Without one, the run stays out of the ranking. */
     takeTicket() {
@@ -73,5 +81,8 @@ export function createRanking(storage, ask = (...request) => fetch(...request)) 
   };
 }
 
-/** Whether this run changes the place of the player in one of the lists. */
-export const isWorthSending = (board, score) => score > (board.week.find((row) => row.mine)?.score ?? 0);
+/** The row of the player in one of the lists. */
+export const mine = (board, list) => board[list].find((row) => row.mine);
+
+/** Whether this run changes the place of the player. */
+export const isWorthSending = (board, { daily, score }) => score > (mine(board, daily ? "today" : "week")?.score ?? 0);
