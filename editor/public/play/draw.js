@@ -1,5 +1,5 @@
 // Draws a run on the canvas. It only reads the run, apart from taking its events.
-import { HEARTS, KINDS, chains, shields } from "./rules.js";
+import { CHARGE, HEARTS, KINDS, chains, shields } from "./rules.js";
 import { bossName, t } from "./texts.js";
 
 const INK = "#1c0810", MINT = "#7ff0e2", CORAL = "#ff6b57", YELLOW = "#ffd84d";
@@ -12,7 +12,7 @@ const FONT = '"Space Grotesk", system-ui, sans-serif';
 export function createField(canvas) {
   const x = canvas.getContext("2d");
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
-  let sparks = [], rings = [], shake = 0, warning = 0, warningText = "";
+  let sparks = [], rings = [], links = [], shake = 0, warning = 0, warningText = "";
 
   /** Every screen sees the same area, so a bigger one is no advantage. */
   function fit(view) {
@@ -25,9 +25,10 @@ export function createField(canvas) {
   }
 
   function take(events) {
-    for (const { type, x: ex, y: ey, kind, lap, points, radius } of events) {
+    for (const { type, x: ex, y: ey, kind, lap, points, radius, to } of events) {
       if (type === "warning") [warning, warningText] = [2.4, t.incoming(bossName(kind, lap))];
       if (radius) rings.push({ x: ex, y: ey, radius, left: 0.4, color: type === "wave" ? MINT : YELLOW });
+      if (to) links.push({ x: ex, y: ey, to, left: 0.18 });
       if (type === "explosion") shake = Math.max(shake, 4);
       if (type === "angry") shake = 9;
       if (!SPARKS[type]) continue;
@@ -41,6 +42,8 @@ export function createField(canvas) {
     }
     events.length = 0;
     sparks = sparks.slice(-220);
+    rings = rings.slice(-40);
+    links = links.slice(-60);
   }
 
   function drawSparks(passed) {
@@ -74,6 +77,25 @@ export function createField(canvas) {
     rings = rings.filter((ring) => ring.left > 0);
   }
 
+  /** The jumps of JOIN. */
+  function drawLinks(passed) {
+    for (const { x: ax, y: ay, to, left } of links) {
+      const bend = Math.sin(ax + ay) * 12;
+      x.globalAlpha = Math.max(0, left / 0.18);
+      x.beginPath();
+      x.moveTo(ax, ay);
+      x.quadraticCurveTo((ax + to.x) / 2 + bend, (ay + to.y) / 2 - bend, to.x, to.y);
+      for (const [width, color] of [[7, INK], [3.5, MINT]]) {
+        x.lineWidth = width;
+        x.strokeStyle = color;
+        x.stroke();
+      }
+    }
+    x.globalAlpha = 1;
+    for (const link of links) link.left -= passed;
+    links = links.filter((link) => link.left > 0);
+  }
+
   function draw(run, passed, { stick, hud, isTitle, view, hearts }) {
     const { ratio, width, height, zoom } = fit(view);
     const viewWidth = width / zoom, viewHeight = height / zoom;
@@ -95,10 +117,12 @@ export function createField(canvas) {
     x.lineWidth = 2;
     for (const shield of shields(run)) box(x, shield.x - 9, shield.y - 9, 18, 18, 5, MINT, "#0b3b40");
     for (const { x: rx, y: ry } of run.replicas) drawRobot(x, { ...run, x: rx, y: ry, safe: 0 }, "#bff7ef", 0.72);
+    if (run.combos.vacuum) drawCharge(x, run);
     if (run.turbo > 0) drawGlow(x, run);
     drawRobot(x, run);
     if (run.supers.firewall && run.untilFirewall <= 0) drawBubble(x, run);
     for (const bullet of run.bullets) drawBullet(x, bullet);
+    drawLinks(passed);
     drawRings(passed);
     drawSparks(passed);
 
@@ -246,6 +270,17 @@ function drawChain(x, a, b) {
 
 function drawGlow(x, run) {
   dot(x, run.x, run.y - 6, 32 + Math.sin(run.time * 20) * 3, "#ffd84d55");
+}
+
+/** How close VACUUM is to its next wave. */
+function drawCharge(x, run) {
+  x.lineWidth = 4;
+  for (const [part, color] of [[1, "#ffffff22"], [run.charge / CHARGE, MINT]]) {
+    x.strokeStyle = color;
+    x.beginPath();
+    x.arc(run.x, run.y - 4, 40, -Math.PI / 2, -Math.PI / 2 + part * Math.PI * 2);
+    x.stroke();
+  }
 }
 
 function drawBubble(x, run) {

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { ENTRIES, maxOf } from "../public/play/guide.js";
-import { BOSSES, HEARTS, KINDS, SUPERS, TWISTS, UPGRADES, autopilot, choose, newRun, replay, step } from "../public/play/rules.js";
+import { BOSSES, CHARGE, COMBOS, HEARTS, KINDS, SUPERS, TWISTS, UPGRADES, addEnemy, autopilot, choose, newRun, replay, step } from "../public/play/rules.js";
 import * as scores from "../public/play/scores.js";
 import * as screens from "../public/play/screens.js";
 import { TEXTS, bossName, speak } from "../public/play/texts.js";
@@ -129,9 +129,10 @@ test("both languages have the same texts", () => {
 });
 
 test("the guide shows everything in the game, in each language and at each level", () => {
-  const { basics, enemies, bosses, upgrades, supers } = ENTRIES;
+  const { basics, enemies, bosses, upgrades, combos, supers } = ENTRIES;
   assert.deepEqual([...enemies, ...bosses, "mini"].sort(), Object.keys(KINDS).sort());
   assert.deepEqual([...upgrades, ...supers].sort(), [...Object.keys(UPGRADES), ...Object.keys(SUPERS), "heal"].sort());
+  assert.deepEqual(combos, Object.keys(COMBOS));
   assert.ok(basics.length);
   for (const language of Object.keys(TEXTS)) {
     speak(language);
@@ -250,4 +251,70 @@ test("the challenge of each day follows its rule", () => {
   assert.equal(fragile.hearts, 1);
   assert.equal(fragile.choices.length, 3);
   assert.ok(!fragile.choices.includes("backup"));
+});
+
+/** A quiet run with this combination and enemies in these places, each with this much health. */
+function combined(id, places, hp) {
+  const run = newRun(1);
+  Object.assign(run, { untilEnemy: 1e9, untilBoss: 1e9, untilShot: 1e9 });
+  if (id) run.combos[id] = 1;
+  for (const [x, y] of places) {
+    const enemy = addEnemy(run, "null", x, y);
+    enemy.hp = enemy.full = hp;
+  }
+  return run;
+}
+
+test("two upgrades at the maximum offer their combination at the next level, only once", () => {
+  for (const [id, { of }] of Object.entries(COMBOS)) {
+    const run = newRun(1);
+    const levelUp = () => { run.xp = run.need; step(run, 0, 0); return run.choices; };
+    run.upgrades[of[0]] = UPGRADES[of[0]].max;
+    assert.ok(!levelUp().includes(id), id);
+    run.choices = null;
+    run.upgrades[of[1]] = UPGRADES[of[1]].max;
+    const choices = levelUp();
+    assert.equal(choices[0], id);
+    assert.equal(choices.length, 3);
+    assert.match(screens.upgrade(run), new RegExp(COMBOS[id].name));
+    choose(run, 0);
+    assert.equal(run.combos[id], 1);
+    assert.match(screens.paused(run, {}), new RegExp(COMBOS[id].name));
+    assert.ok(!levelUp().includes(id), id);
+  }
+});
+
+test("JOIN jumps from the enemy that was hit to two others", () => {
+  for (const [id, hurt] of [[null, 1], ["join", 3]]) {
+    const run = combined(id, [[200, 0], [280, 0], [360, 0], [440, 0]], 50);
+    run.shots.push({ x: 195, y: 0, dx: 0, dy: 0, left: 1, hits: 1, met: [] });
+    step(run, 0, 0);
+    assert.equal(run.enemies.filter((enemy) => enemy.hp < 50).length, hurt);
+  }
+});
+
+test("PARALLEL QUERY shoots at a second enemy", () => {
+  for (const [id, shots] of [[null, 1], ["parallel", 2]]) {
+    const run = combined(id, [[200, 0], [-250, 0]], 50);
+    run.untilShot = 0;
+    step(run, 0, 0);
+    assert.equal(run.shots.length, shots);
+  }
+});
+
+test("VACUUM hurts what is near when its cells are complete", () => {
+  const run = combined("vacuum", [[150, 0], [400, 0]], 50);
+  run.charge = CHARGE - 1;
+  run.cells.push({ x: 0, y: 0, pulled: true });
+  step(run, 0, 0);
+  assert.deepEqual(run.enemies.map((enemy) => enemy.hp), [45, 50]);
+  assert.equal(run.charge, 0);
+});
+
+test("TRUNCATE goes from one cleaned enemy to the next, but not to the far ones", () => {
+  const run = combined("truncate", [[200, 0], [270, 0], [340, 0], [600, 0]], 1);
+  run.shots.push({ x: 200, y: 0, dx: 0, dy: 0, left: 1, hits: 1, met: [] });
+  step(run, 0, 0);
+  assert.equal(run.cleaned, 3);
+  assert.equal(run.enemies.length, 1);
 });

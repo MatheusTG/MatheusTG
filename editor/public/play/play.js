@@ -1,6 +1,6 @@
 import { createField, drawPortrait } from "./draw.js";
 import { ENTRIES, createDemo, maxOf } from "./guide.js";
-import { KINDS, TWISTS, autopilot, choose, newRun, replay, step } from "./rules.js";
+import { COMBOS, KINDS, TWISTS, autopilot, choose, newRun, replay, step } from "./rules.js";
 import { SIGN_IN, createRanking, isWorthSending } from "./ranking.js";
 import * as scores from "./scores.js";
 import * as screens from "./screens.js";
@@ -226,10 +226,11 @@ function togglePause() {
 function pick(index) {
   // a click meant for the field must not choose by accident
   if (state !== "choosing" || performance.now() - shownAt < 300) return;
+  const isCombo = run.choices[index] in COMBOS;
   if (!choose(run, index)) return;
   show("playing");
   sound.carryOn();
-  sound.effect("pick");
+  sound.effect(isCombo ? "chest" : "pick");
 }
 
 function toggleSound() {
@@ -294,10 +295,10 @@ function frame(now) {
 function updateHud() {
   $("score").textContent = run.score;
   $("clock").textContent = screens.clock(run.time);
-  const levels = Object.values({ ...run.upgrades, ...run.supers }).join();
+  const levels = Object.values({ ...run.upgrades, ...run.supers, ...run.combos }).join();
   if (levels !== shownBuild) {
     $("build").innerHTML = screens.build(run.upgrades);
-    $("supers").innerHTML = screens.supers(run.supers);
+    $("supers").innerHTML = screens.supers(run);
   }
   shownBuild = levels;
   const boss = run.enemies.find((enemy) => KINDS[enemy.kind].isBoss);

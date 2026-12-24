@@ -50,6 +50,16 @@ export const SUPERS = {
   backup: { name: "BACKUP", max: 1, amount: (n) => n },
 };
 
+// Two upgrades at their maximum open a new power.
+export const COMBOS = {
+  join: { name: "JOIN", of: ["multi", "pierce"] },
+  parallel: { name: "PARALLEL QUERY", of: ["rate", "speed"] },
+  vacuum: { name: "VACUUM", of: ["orbit", "magnet"] },
+  truncate: { name: "TRUNCATE", of: ["dmg", "pierce"] },
+};
+const JUMPS = 2; // enemies that a hit reaches with JOIN
+export const CHARGE = 30; // cells that VACUUM needs for each wave
+
 function power(base, times) {
   let result = 1;
   for (let i = 0; i < times; i++) result *= base;
@@ -101,6 +111,7 @@ export function newRun(seed, twist = null) {
     bosses: 0, calm: 0, bullets: [], zones: [], chests: [], replicas: [],
     supers: Object.fromEntries(Object.keys(SUPERS).map((id) => [id, 0])),
     untilBlast: 0, untilFirewall: 0, untilTurbo: 0, turbo: 0,
+    combos: Object.fromEntries(Object.keys(COMBOS).map((id) => [id, 0])), charge: 0,
   };
   if (twist === "fragile") {
     run.hearts = 1;
@@ -161,6 +172,7 @@ function damage(run, enemy, amount = 1 + run.upgrades.dmg) {
   if (enemy.hp > 0) return;
   enemy.dead = true;
   run.cleaned++;
+  const near = run.combos.truncate ? run.enemies.filter((other) => !other.dead && !isClosed(other) && length(other.x - enemy.x, other.y - enemy.y) < 80 + other.r) : [];
   const points = KINDS[enemy.kind].points * (enemy.lap ?? 1) * (run.twist === "outliers" && enemy.kind === "out" ? 2 : 1);
   run.score += points;
   run.events.push({ type: enemy.kind, x: enemy.x, y: enemy.y, points });
@@ -172,6 +184,26 @@ function damage(run, enemy, amount = 1 + run.upgrades.dmg) {
   } else if (enemy.kind !== "mini") {
     addCell(run, enemy.x, enemy.y);
     if (run.twist === "double") addCell(run, enemy.x + 18, enemy.y + 6);
+  }
+  if (!run.combos.truncate) return;
+  run.events.push({ type: "burst", x: enemy.x, y: enemy.y, radius: 80 });
+  for (const other of near) damage(run, other);
+}
+
+/** With JOIN, a hit goes on to the closest enemies, one after the other. */
+function jump(run, from, met) {
+  const reached = [...met];
+  for (let i = 0; i < JUMPS; i++) {
+    let next = null, nearest = 150;
+    for (const enemy of run.enemies) {
+      const distance = length(enemy.x - from.x, enemy.y - from.y) - enemy.r;
+      if (!enemy.dead && distance < nearest && !isClosed(enemy) && !reached.includes(enemy.id)) [nearest, next] = [distance, enemy];
+    }
+    if (!next) return;
+    reached.push(next.id);
+    run.events.push({ type: "link", x: from.x, y: from.y, to: { x: next.x, y: next.y } });
+    damage(run, next);
+    from = next;
   }
 }
 
@@ -382,12 +414,13 @@ function hurt(run) {
   } else run.over = true;
 }
 
-function blast(run, radius) {
+/** Wipes out what is near, or only hurts it when there is an `amount`. */
+function blast(run, radius, amount = 0) {
   run.events.push({ type: "wave", x: run.x, y: run.y, radius });
   run.bullets = run.bullets.filter((bullet) => length(bullet.x - run.x, bullet.y - run.y) > radius);
   for (const enemy of [...run.enemies]) {
     if (length(enemy.x - run.x, enemy.y - run.y) > radius + enemy.r) continue;
-    damage(run, enemy, KINDS[enemy.kind].isBoss ? 5 * (1 + run.upgrades.dmg) : enemy.hp);
+    damage(run, enemy, amount || (KINDS[enemy.kind].isBoss ? 5 * (1 + run.upgrades.dmg) : enemy.hp));
   }
 }
 
@@ -543,11 +576,11 @@ function spinShields(run) {
   }
 }
 
-function nearestTo(run, { x, y }) {
+function nearestTo(run, { x, y }, except = null) {
   let target = null, nearest = 330;
   for (const enemy of run.enemies) {
     const distance = length(enemy.x - x, enemy.y - y) - enemy.r;
-    if (!enemy.dead && distance < nearest && !isClosed(enemy)) [nearest, target] = [distance, enemy];
+    if (enemy !== except && !enemy.dead && distance < nearest && !isClosed(enemy)) [nearest, target] = [distance, enemy];
   }
   return target;
 }
@@ -560,13 +593,16 @@ function shoot(run) {
     if (target) {
       run.untilShot = cooldown(rate) * (run.turbo > 0 ? 0.5 : 1) * (run.twist === "slow" ? 0.6 : 1);
       run.events.push({ type: "shot" });
-      const dx = target.x - run.x, dy = target.y - run.y, distance = length(dx, dy) || 1;
-      for (let i = 0; i <= multi; i++) {
-        const turn = (i - multi / 2) * 0.17, c = cos(turn), s = sin(turn);
-        run.shots.push({
-          x: run.x, y: run.y, left: 0.85, hits: 1 + pierce, met: [],
-          dx: (dx * c - dy * s) / distance, dy: (dx * s + dy * c) / distance,
-        });
+      const targets = [target, run.combos.parallel && nearestTo(run, run, target)].filter(Boolean);
+      for (const { x, y } of targets) {
+        const dx = x - run.x, dy = y - run.y, distance = length(dx, dy) || 1;
+        for (let i = 0; i <= multi; i++) {
+          const turn = (i - multi / 2) * 0.17, c = cos(turn), s = sin(turn);
+          run.shots.push({
+            x: run.x, y: run.y, left: 0.85, hits: 1 + pierce, met: [],
+            dx: (dx * c - dy * s) / distance, dy: (dx * s + dy * c) / distance,
+          });
+        }
       }
       for (const { x, y } of run.replicas) {
         const other = nearestTo(run, { x, y });
@@ -586,6 +622,7 @@ function shoot(run) {
       shot.met.push(enemy.id);
       shot.hits--;
       damage(run, enemy);
+      if (run.combos.join) jump(run, enemy, shot.met);
     }
   }
   run.shots = run.shots.filter((shot) => shot.left > 0 && shot.hits > 0);
@@ -601,12 +638,18 @@ function collect(run) {
     if (distance < 14) {
       cell.taken = true;
       run.xp++;
+      run.charge += run.combos.vacuum;
       run.score += 2;
       run.events.push({ type: "cell" });
     }
   }
   run.cells = run.cells.filter((cell) => !cell.taken).slice(-160);
+  if (run.charge < CHARGE) return;
+  run.charge = 0;
+  blast(run, 210, 5 * (1 + run.upgrades.dmg));
 }
+
+const readyCombos = (run) => Object.keys(COMBOS).filter((id) => !run.combos[id] && COMBOS[id].of.every((one) => run.upgrades[one] === UPGRADES[one].max));
 
 function levelUp(run) {
   run.xp -= run.need;
@@ -615,7 +658,8 @@ function levelUp(run) {
   run.events.push({ type: "level", x: run.x, y: run.y });
   const open = Object.keys(UPGRADES).filter((id) => run.upgrades[id] < UPGRADES[id].max);
   if (run.hearts < HEARTS - 1) open.push("heal");
-  const choices = pickThree(drawsFor(run, LEVEL, run.level), open);
+  // a combination that is ready always comes first
+  const choices = [...readyCombos(run).slice(0, 1), ...pickThree(drawsFor(run, LEVEL, run.level), open)].slice(0, 3);
   if (choices.length) run.choices = choices;
 }
 
@@ -624,6 +668,7 @@ export function choose(run, index) {
   if (!id) return false;
   if (id === "heal") run.hearts = Math.min(HEARTS, run.hearts + 2);
   else if (id in SUPERS) run.supers[id]++;
+  else if (id in COMBOS) run.combos[id] = 1;
   else run.upgrades[id]++;
   run.log.push([index]);
   run.choices = null;

@@ -1,12 +1,13 @@
 // The small scenes of the guide. They are real runs, set up to show one thing at a time.
 import { createField } from "./draw.js";
-import { BOSSES, HEARTS, KINDS, SUPERS, TWISTS, UPGRADES, addEnemy, autopilot, choose, newRun, step } from "./rules.js";
+import { BOSSES, CHARGE, COMBOS, HEARTS, KINDS, SUPERS, TWISTS, UPGRADES, addEnemy, autopilot, choose, newRun, step } from "./rules.js";
 
 export const ENTRIES = {
   basics: ["move", "cells", "hearts", "chest"],
   enemies: ["null", "dup", "out"],
   bosses: BOSSES,
   upgrades: [...Object.keys(UPGRADES), "heal"],
+  combos: Object.keys(COMBOS),
   supers: Object.keys(SUPERS),
   daily: TWISTS,
 };
@@ -72,6 +73,17 @@ const SCENES = {
     start: (run) => { for (let i = 0; i < 26; i++) run.cells.push({ x: Math.cos(i * 2.4) * (40 + i * 7), y: Math.sin(i * 2.4) * (30 + i * 4), pulled: false }); },
   },
   heal: { view: 300, seconds: 4, hearts: true, start: (run) => { run.hearts = 2; }, each: (run) => { if (run.ticks === 90) { run.choices = ["heal"]; choose(run, 0); run.events.push({ type: "level", x: run.x, y: run.y }); } } },
+  join: { ...shooting({ hp: 14 }, 9), start: (run) => { run.upgrades.multi = 0; run.upgrades.pierce = 0; } },
+  parallel: { ...shooting({ hp: 4 }, 8), start: (run) => { run.upgrades.rate = 2; } },
+  vacuum: {
+    ...shooting({ distance: 190, hp: 5 }, 9), seconds: 5,
+    start: (run) => { run.untilShot = NEVER; run.upgrades.orbit = 2; run.charge = CHARGE - 14; for (let i = 0; i < 14; i++) run.cells.push({ x: 150 + i * 32, y: 0, pulled: true }); },
+  },
+  truncate: {
+    view: 480, seconds: 5,
+    start: (run) => { run.upgrades.pierce = 0; run.upgrades.dmg = 1; },
+    each: (run) => { if (!run.enemies.length) for (let i = 0; i < 12; i++) { const enemy = addEnemy(run, "null", run.x + 105 + (i % 4) * 34, run.y - 40 + Math.floor(i / 4) * 40); enemy.hp = enemy.full = 2; } },
+  },
   replica: shooting({}, 8),
   collector: { ...shooting({ distance: 190 }, 10), seconds: 5, start: (run) => { run.untilShot = NEVER; run.untilBlast = 2.2; } },
   firewall: { view: 360, seconds: 5, hearts: true, start: (run) => { run.untilShot = NEVER; crowd(run, 1, { distance: 130 }); }, each: (run) => { if (run.untilFirewall > 0) run.enemies = []; } },
@@ -105,6 +117,10 @@ export function createDemo(canvas, id, level, isStill) {
     Object.assign(run, { untilEnemy: NEVER, untilBoss: NEVER, need: NEVER });
     if (id in UPGRADES) run.upgrades[id] = level;
     if (id in SUPERS) run.supers[id] = level;
+    if (id in COMBOS) {
+      run.combos[id] = 1;
+      for (const one of COMBOS[id].of) run.upgrades[one] = UPGRADES[one].max;
+    }
     scene.start?.(run);
     age = 0;
   }
