@@ -1,30 +1,36 @@
-import { createField } from "./draw.js";
+import { createField, drawPortrait } from "./draw.js";
+import { ENTRIES, createDemo, maxOf } from "./guide.js";
 import { KINDS, autopilot, choose, newRun, replay, step } from "./rules.js";
+import * as scores from "./scores.js";
 import * as screens from "./screens.js";
 import { createControls } from "./controls.js";
 import { createSound } from "./sound.js";
+import { bossName, language, speak, t } from "./texts.js";
 
 const $ = (id) => document.getElementById(id);
 const panel = $("panel");
 const field = createField($("field"));
-const controls = createControls($("field"), { pause: togglePause, full: toggleFull, pick, mute: toggleSound });
+const controls = createControls($("field"), { pause: pauseOrGoBack, full: toggleFull, pick, mute: toggleSound });
 const sound = createSound();
 
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+// some browsers don't even let the page look at what is saved
+const storage = (() => { try { return localStorage; } catch { return null; } })();
+
 let run = opening();
-let state = "title"; // title, playing, choosing, paused, over
+let state = "title"; // title, playing, choosing, paused, over, guide, scores
+let from = "title"; // the screen that opened the guide or the scores
 let shownAt = 0;
 let shownBuild = "";
 let rest = 0;
 let before = performance.now();
-let best = readBest();
+let runs = scores.read(storage);
+let latest = null;
+let page = { tab: "basics", id: "move", level: 0 }; // what the guide shows
+let demo = null;
 
-function readBest() {
-  try { return Number(localStorage.getItem("data-keeper-best")) || 0; } catch { return 0; }
-}
-
-function saveBest(score) {
-  best = score;
-  try { localStorage.setItem("data-keeper-best", score); } catch { /* the record lasts while the page is open */ }
+function savedLanguage() {
+  try { return storage.getItem("data-keeper-language"); } catch { return null; }
 }
 
 /** A run already in progress, to be the scene behind the title. */
@@ -44,7 +50,7 @@ function show(next, html = "") {
   panel.innerHTML = html;
   panel.hidden = !html;
   panel.dataset.state = state;
-  $("hud").hidden = state === "title" || state === "over";
+  $("hud").hidden = !["playing", "choosing", "paused"].includes(state);
   $("pause").hidden = state !== "playing";
   controls.release();
   document.body.dataset.state = state;
@@ -64,6 +70,73 @@ function start() {
 
 function showPaused() {
   show("paused", screens.paused(run, sound.wanted));
+}
+
+const best = () => runs[0]?.score ?? 0;
+
+function showTitle() {
+  show("title", screens.title(best()));
+  if (!canFill) panel.querySelector("[data-do=full]").hidden = true;
+}
+
+function showOver() {
+  show("over", screens.over(run, best(), latest !== null && latest === runs[0]));
+}
+
+function goTo(next) {
+  from = state;
+  if (next === "guide") {
+    show("guide", screens.guide(page));
+    showEntry();
+  } else show("scores", screens.scores(runs, from === "over" ? latest : null));
+}
+
+function goBack() {
+  demo = null;
+  ({ title: showTitle, over: showOver, paused: showPaused })[from]();
+}
+
+function pauseOrGoBack() {
+  if (state === "guide" || state === "scores") goBack();
+  else togglePause();
+}
+
+/** Starts the scene of the guide and draws the enemies of the list. */
+function showEntry() {
+  for (const canvas of panel.querySelectorAll("[data-portrait]")) drawPortrait(canvas, canvas.dataset.portrait);
+  demo = createDemo($("demo"), page.id, page.level, calm.matches);
+}
+
+function turnTo(changes, button) {
+  page = { ...page, ...changes };
+  const { scrollTop } = panel;
+  panel.innerHTML = screens.guide(page);
+  panel.scrollTop = scrollTop;
+  const [[name, value]] = Object.entries(button.dataset);
+  panel.querySelector(`[data-${name}="${value}"]`).focus({ preventScroll: true });
+  showEntry();
+}
+
+// halfway to the maximum, where the difference is already easy to see
+const entry = (id) => ({ id, level: Math.ceil(maxOf(id) / 2) });
+
+function setLanguage(chosen) {
+  speak(chosen);
+  try { storage.setItem("data-keeper-language", language); } catch { /* it lasts while the page is open */ }
+  translatePage();
+}
+
+/** What is in the page itself, outside the panels. */
+function translatePage() {
+  document.documentElement.lang = language;
+  $("profile").textContent = t.profile;
+  $("profile").ariaLabel = t.profileLabel;
+  $("field").ariaLabel = t.field;
+  $("pause").ariaLabel = t.pauseLabel;
+  $("full").ariaLabel = t.fullLabel;
+  $("build").ariaLabel = t.upgradesLabel;
+  $("supers").ariaLabel = t.supersLabel;
+  showSound();
 }
 
 function togglePause() {
@@ -97,7 +170,7 @@ function setSound(changes) {
 function showSound() {
   const isOn = sound.wanted.music || sound.wanted.effects;
   $("sound").classList.toggle("off", !isOn);
-  $("sound").ariaLabel = isOn ? "Turn the sound off (M)" : "Turn the sound on (M)";
+  $("sound").ariaLabel = isOn ? t.soundOff : t.soundOn;
 }
 
 const root = document.documentElement;
@@ -109,7 +182,7 @@ async function toggleFull() {
     if (isFull()) await (document.exitFullscreen ?? document.webkitExitFullscreen).call(document);
     else await (root.requestFullscreen ?? root.webkitRequestFullscreen).call(root);
   } catch {
-    $("notice").textContent = "Full screen is not available here.";
+    $("notice").textContent = t.noFull;
     setTimeout(() => { $("notice").textContent = ""; }, 3000);
   }
 }
@@ -122,18 +195,21 @@ function frame(now) {
     for (; rest >= 1 / 60 && !run.choices && !run.over; rest -= 1 / 60) step(run, ...controls.move());
     sound.follow(run);
     if (run.over) {
-      const isRecord = run.score > best;
-      if (isRecord) saveBest(run.score);
+      const isRecord = run.score > best();
+      latest = { score: run.score, time: run.time, level: run.level, cleaned: run.cleaned, date: Date.now() };
+      runs = scores.add(runs, latest);
+      scores.save(storage, runs);
       sound.stop();
       sound.effect(isRecord ? "record" : "over");
-      show("over", screens.over(run, best, isRecord));
+      showOver();
     } else if (run.choices) {
       rest = 0;
       show("choosing", screens.upgrade(run));
     }
     updateHud();
   }
-  field.draw(run, state === "playing" || state === "over" ? passed : 0, { stick: controls.stick(), hud: state !== "title" && state !== "over", isTitle: state === "title" });
+  if (state === "guide") demo(passed);
+  else if (state !== "scores") field.draw(run, state === "playing" || state === "over" ? passed : 0, { stick: controls.stick(), hud: state !== "title" && state !== "over", isTitle: state === "title" });
   requestAnimationFrame(frame);
 }
 
@@ -151,7 +227,7 @@ function updateHud() {
   if (!boss) return;
   const parts = boss.pair ? run.enemies.filter((enemy) => enemy.pair === boss.pair) : [boss];
   const health = parts.reduce((sum, part) => sum + part.hp / part.full, 0) / (boss.pair ? 2 : 1);
-  $("boss").firstChild.textContent = boss.title;
+  $("boss").firstChild.textContent = bossName(boss.kind, boss.lap);
   $("boss").style.setProperty("--health", `${Math.max(0, health * 100)}%`);
 }
 
@@ -160,7 +236,20 @@ panel.addEventListener("click", (event) => {
   if (!button) return;
   if (button.dataset.pick) pick(Number(button.dataset.pick));
   else if (button.dataset.sound) setSound({ [button.dataset.sound]: !sound.wanted[button.dataset.sound] });
+  else if (button.dataset.language) {
+    setLanguage(button.dataset.language);
+    showTitle();
+    panel.querySelector(`[data-language=${language}]`).focus({ preventScroll: true });
+  } else if (button.dataset.tab) turnTo({ tab: button.dataset.tab, ...entry(ENTRIES[button.dataset.tab][0]) }, button);
+  else if (button.dataset.entry) turnTo(entry(button.dataset.entry), button);
+  else if (button.dataset.level) turnTo({ level: Number(button.dataset.level) }, button);
   else if (button.dataset.do === "continue") togglePause();
+  else if (button.dataset.do === "back") goBack();
+  else if (button.dataset.do === "guide" || button.dataset.do === "scores") goTo(button.dataset.do);
+  else if (button.dataset.do === "title") {
+    run = opening();
+    showTitle();
+  }
   else {
     if (button.dataset.do === "full" && canFill && !isFull()) toggleFull();
     start();
@@ -170,7 +259,8 @@ $("pause").addEventListener("click", togglePause);
 $("full").addEventListener("click", () => { toggleFull(); $("full").blur(); });
 $("full").hidden = !canFill;
 $("sound").addEventListener("click", () => { toggleSound(); $("sound").blur(); });
-showSound();
+speak(savedLanguage() ?? (navigator.language.startsWith("pt") ? "pt" : "en"));
+translatePage();
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) return;
   if (state === "playing") togglePause();
@@ -187,13 +277,10 @@ function resume(saved) {
     if (run.choices) show("choosing", screens.upgrade(run));
     else showPaused();
     updateHud();
-  } else {
-    show("title", screens.title(best));
-    if (!canFill) panel.querySelector("[data-do=full]").hidden = true;
-  }
+  } else showTitle();
   requestAnimationFrame(frame);
 }
 const hot = window.claude?.hot;
-hot?.snapshot?.(() => (["playing", "paused", "choosing"].includes(state) ? { seed: run.seed, log: run.log } : {}));
+hot?.snapshot?.(() => (["playing", "paused", "choosing"].includes(state === "guide" ? from : state) ? { seed: run.seed, log: run.log } : {}));
 if (hot?.ready) hot.ready(resume);
 else resume(hot?.data);

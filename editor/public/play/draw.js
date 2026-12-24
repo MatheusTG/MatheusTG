@@ -1,5 +1,6 @@
 // Draws a run on the canvas. It only reads the run, apart from taking its events.
 import { HEARTS, KINDS, chains, shields } from "./rules.js";
+import { bossName, t } from "./texts.js";
 
 const INK = "#1c0810", MINT = "#7ff0e2", CORAL = "#ff6b57", YELLOW = "#ffd84d";
 const VALUES = ["id", "42", "true", "Ana", "3.14", "2026", "SP", "ok"];
@@ -14,18 +15,18 @@ export function createField(canvas) {
   let sparks = [], rings = [], shake = 0, warning = 0, warningText = "";
 
   /** Every screen sees the same area, so a bigger one is no advantage. */
-  function fit() {
+  function fit(view) {
     const ratio = Math.min(2, devicePixelRatio || 1);
     const width = canvas.clientWidth, height = canvas.clientHeight;
     const w = Math.round(width * ratio), h = Math.round(height * ratio);
     if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
-    const zoom = Math.max(Math.sqrt((width * height) / 330000), width / 900, height / 900);
+    const zoom = view ? width / view : Math.max(Math.sqrt((width * height) / 330000), width / 900, height / 900);
     return { ratio, width, height, zoom };
   }
 
   function take(events) {
-    for (const { type, x: ex, y: ey, text, radius } of events) {
-      if (type === "warning") [warning, warningText] = [2.4, `${text} incoming!`];
+    for (const { type, x: ex, y: ey, kind, lap, radius } of events) {
+      if (type === "warning") [warning, warningText] = [2.4, t.incoming(bossName(kind, lap))];
       if (radius) rings.push({ x: ex, y: ey, radius, left: 0.4, color: type === "wave" ? MINT : YELLOW });
       if (type === "explosion") shake = Math.max(shake, 4);
       if (!SPARKS[type]) continue;
@@ -72,8 +73,8 @@ export function createField(canvas) {
     rings = rings.filter((ring) => ring.left > 0);
   }
 
-  function draw(run, passed, { stick, hud, isTitle }) {
-    const { ratio, width, height, zoom } = fit();
+  function draw(run, passed, { stick, hud, isTitle, view, hearts }) {
+    const { ratio, width, height, zoom } = fit(view);
     const viewWidth = width / zoom, viewHeight = height / zoom;
     take(run.events);
     shake = Math.max(0, shake - passed * 30);
@@ -105,6 +106,7 @@ export function createField(canvas) {
       drawHud(x, run, width, height);
       for (const chest of run.chests) drawArrow(x, (chest.x - left) * zoom, (chest.y - top) * zoom, width, height);
     }
+    if (hearts) drawHearts(x, run);
     if (warning > 0) {
       warning -= passed;
       if (hud) {
@@ -460,7 +462,17 @@ function drawEnemy(x, enemy, time) {
   x.restore();
 }
 
-function drawHud(x, run, width, height) {
+const PORTRAIT = { null: 23, dup: 23, out: 23, boss: 50, loop: 50, lock: 42, fork: 58 };
+
+/** An enemy standing still, to fill a small square canvas. */
+export function drawPortrait(canvas, kind) {
+  const x = canvas.getContext("2d"), zoom = canvas.width / 2 / PORTRAIT[kind];
+  x.scale(zoom, zoom);
+  const enemy = { kind, id: 0, x: PORTRAIT[kind], y: PORTRAIT[kind] + (kind === "fork" ? 14 : 0), r: KINDS[kind].r, hp: 1, full: 1, flash: 0, dash: 1, pair: { alive: 1 } };
+  drawEnemy(x, enemy, 0);
+}
+
+function drawHearts(x, run) {
   x.lineWidth = 2;
   for (let i = 0; i < HEARTS; i++) {
     x.save();
@@ -475,11 +487,15 @@ function drawHud(x, run, width, height) {
     x.stroke();
     x.restore();
   }
+}
+
+function drawHud(x, run, width, height) {
+  drawHearts(x, run);
   x.fillStyle = "#fff";
   x.font = `700 15px ${FONT}`;
   x.textAlign = "left";
   x.textBaseline = "middle";
-  x.fillText(`Level ${run.level}`, 14, 54);
+  x.fillText(t.level(run.level), 14, 54);
   box(x, 0, height - 9, width, 9, 0, "#00000066");
   box(x, 0, height - 9, width * Math.min(1, run.xp / run.need), 9, 0, MINT);
 }
