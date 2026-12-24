@@ -4,7 +4,7 @@ import { createRanking, isWorthSending } from "../public/play/ranking.js";
 import * as screens from "../public/play/screens.js";
 
 const row = (more) => ({ place: 1, name: "ana", score: 90, seconds: 61, level: 3, mine: false, ...more });
-const board = (more) => ({ me: "ana", ticket: { seed: 5, signed: "5:1.x" }, daily: { seed: 9, signed: "9:1.x", left: 3700 }, today: [], all: [row()], week: [row()], ...more });
+const board = (more) => ({ me: "ana", ticket: { seed: 5, signed: "5:1.x" }, daily: { seed: 9, signed: "9:1.x", twist: 0, left: 3700 }, today: [], all: [row()], week: [row()], ...more });
 const answer = (status, content) => async () => ({ ok: status === 200, status, json: async () => content });
 
 test("each ticket is for one run", async () => {
@@ -69,7 +69,7 @@ test("the daily challenge has its own list and ends when the day does", async ()
   assert.equal(ranking.daily, null);
   await ranking.load();
   assert.equal(ranking.daily.seed, 9);
-  const late = createRanking(null, answer(200, board({ daily: { seed: 9, signed: "", left: 0 } })));
+  const late = createRanking(null, answer(200, board({ daily: { seed: 9, signed: "", twist: 0, left: 0 } })));
   await late.load();
   assert.equal(late.daily, null);
 });

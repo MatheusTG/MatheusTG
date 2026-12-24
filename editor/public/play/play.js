@@ -1,6 +1,6 @@
 import { createField, drawPortrait } from "./draw.js";
 import { ENTRIES, createDemo, maxOf } from "./guide.js";
-import { KINDS, autopilot, choose, newRun, replay, step } from "./rules.js";
+import { KINDS, TWISTS, autopilot, choose, newRun, replay, step } from "./rules.js";
 import { SIGN_IN, createRanking, isWorthSending } from "./ranking.js";
 import * as scores from "./scores.js";
 import * as screens from "./screens.js";
@@ -19,8 +19,8 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const storage = (() => { try { return localStorage; } catch { return null; } })();
 
 let run = opening();
-let state = "title"; // title, playing, choosing, paused, over, guide, scores
-let from = "title"; // the screen that opened the guide or the scores
+let state = "title"; // title, playing, choosing, paused, over, guide, scores, daily
+let from = "title"; // the screen that opened the guide, the scores or the challenge
 let shownAt = 0;
 let shownBuild = "";
 let rest = 0;
@@ -70,8 +70,9 @@ function show(next, html = "") {
 
 function start() {
   ticket = isDaily ? ranking.daily : ranking.takeTicket();
-  $("mode").textContent = isDaily ? t.daily : "";
-  run = newRun(ticket?.seed ?? crypto.getRandomValues(new Uint32Array(1))[0]);
+  const twist = isDaily ? TWISTS[ticket.twist] : null;
+  $("mode").textContent = isDaily ? t.twists[twist][0] : "";
+  run = newRun(ticket?.seed ?? crypto.getRandomValues(new Uint32Array(1))[0], twist);
   entry = null;
   status = "none";
   ranking.load(); // the ticket of the next run
@@ -80,8 +81,18 @@ function start() {
   sound.start();
 }
 
-async function startDaily() {
+/** Shows the rule of today. */
+async function openDaily() {
   if (!ranking.daily) await ranking.load(); // a new day has started since the page opened
+  if (!ranking.daily) return;
+  from = "title";
+  show("daily", screens.challenge(todaysTwist(), ranking.left));
+}
+
+const todaysTwist = () => TWISTS[ranking.board?.daily.twist];
+
+async function startDaily() {
+  if (!ranking.daily) await ranking.load();
   if (!ranking.daily || state === "playing") return;
   isDaily = true;
   start();
@@ -94,7 +105,7 @@ function showPaused() {
 const best = () => runs[0]?.score ?? 0;
 
 function showTitle() {
-  show("title", screens.title(best(), Boolean(ranking.board)));
+  show("title", screens.title(best(), todaysTwist()));
   if (!canFill) panel.querySelector("[data-do=full]").hidden = true;
 }
 
@@ -162,7 +173,7 @@ function goBack() {
 }
 
 function pauseOrGoBack() {
-  if (state === "guide" || state === "scores") goBack();
+  if (["guide", "scores", "daily"].includes(state)) goBack();
   else togglePause();
 }
 
@@ -276,7 +287,7 @@ function frame(now) {
     updateHud();
   }
   if (state === "guide") demo(passed);
-  else if (state !== "scores") field.draw(run, state === "playing" || state === "over" ? passed : 0, { stick: controls.stick(), hud: state !== "title" && state !== "over", isTitle: state === "title" });
+  else if (state !== "scores" && state !== "daily") field.draw(run, state === "playing" || state === "over" ? passed : 0, { stick: controls.stick(), hud: state !== "title" && state !== "over", isTitle: state === "title" });
   requestAnimationFrame(frame);
 }
 
@@ -331,7 +342,12 @@ panel.addEventListener("click", (event) => {
     run = opening();
     showTitle();
   }
-  else if (button.dataset.do === "daily") startDaily();
+  else if (button.dataset.do === "daily") openDaily();
+  else if (button.dataset.do === "start-daily") startDaily();
+  else if (button.dataset.do === "today") {
+    list = "today";
+    showScores();
+  }
   else {
     // playing again and restarting keep the kind of run
     if (state === "title" || state === "scores") isDaily = false;
@@ -363,7 +379,11 @@ async function openRanking() {
   const answer = new URLSearchParams(location.search).get("ranking");
   if (answer) history.replaceState(null, "", location.pathname);
   await ranking.load();
-  if (state === "title") panel.querySelector("[data-do=daily]").hidden = !ranking.board;
+  if (state === "title" && ranking.board) {
+    const button = panel.querySelector("[data-do=daily]");
+    button.querySelector("small").textContent = t.twists[todaysTwist()][0];
+    button.hidden = false;
+  }
   if (!answer || state !== "title") return;
   const kept = ranking.takeKept();
   if (answer === "refused") {
@@ -387,7 +407,7 @@ async function openRanking() {
 /** Goes back to a run after the page reloads by itself, as it does inside a Claude artifact. */
 function resume(saved) {
   if (saved?.log?.length) {
-    run = replay(saved.seed, saved.log);
+    run = replay(saved.seed, saved.log, saved.twist);
     if (run.choices) show("choosing", screens.upgrade(run));
     else showPaused();
     updateHud();
@@ -398,6 +418,6 @@ function resume(saved) {
   requestAnimationFrame(frame);
 }
 const hot = window.claude?.hot;
-hot?.snapshot?.(() => (["playing", "paused", "choosing"].includes(state === "guide" ? from : state) ? { seed: run.seed, log: run.log } : {}));
+hot?.snapshot?.(() => (["playing", "paused", "choosing"].includes(state === "guide" ? from : state) ? { seed: run.seed, log: run.log, twist: run.twist } : {}));
 if (hot?.ready) hot.ready(resume);
 else resume(hot?.data);

@@ -18,8 +18,18 @@ ANA, BIA = Player(1, "ana"), Player(2, "bia")
 
 @pytest.fixture(scope="module")
 def runs():
+    return play("1", "2")
+
+
+@pytest.fixture(scope="module")
+def week():
+    """A run of the challenge of each day, from Monday."""
+    return play(*(f"1:{day}" for day in range(7)))
+
+
+def play(*which):
     script = Path(__file__).parent / "runs.mjs"
-    done = subprocess.run(["node", script, "1", "2"], capture_output=True, text=True, check=True)
+    done = subprocess.run(["node", script, *which], capture_output=True, text=True, check=True)
     return json.loads(done.stdout)
 
 
@@ -108,7 +118,7 @@ def test_each_player_has_only_the_best_run(db):
 
 
 def test_the_week_starts_again_on_monday(db):
-    monday = datetime(2026, 1, 5, tzinfo=UTC)
+    monday = datetime(2026, 1, 5, 3, tzinfo=UTC)  # midnight in Brasilia
     add(db, ANA, 90, monday - timedelta(seconds=1))
     add(db, BIA, 40, monday)
     week = ranking.week_of(monday + timedelta(days=6))
@@ -159,7 +169,8 @@ def test_only_names_that_github_allows(monkeypatch):
             players.create_cookie(Player(1, name), NOW)
 
 
-def daily(run, day, age=3600):
+def daily(week, day, age=3600):
+    run = week[day.weekday()]
     start = int((datetime.now(UTC) - timedelta(seconds=age)).timestamp())
     signed = players.sign("daily", f"{run['seed']}:{start}:{day}")
     return {"daily": signed, "log": run["log"], "score": run["score"]}
@@ -167,33 +178,34 @@ def daily(run, day, age=3600):
 
 def test_everyone_gets_the_same_challenge_until_the_day_ends(monkeypatch):
     monkeypatch.setenv("SESSION_KEY", "session key")
-    morning = datetime(2026, 1, 5, 1, tzinfo=UTC)
+    morning = datetime(2026, 1, 5, 4, tzinfo=UTC)  # one hour after midnight in Brasilia
     first, second = (players.create_daily(morning + timedelta(hours=h)) for h in (0, 22))
     assert first["seed"] == second["seed"] < 2**32
     assert (first["left"], second["left"]) == (23 * 3600, 3600)
+    assert first["twist"] == 0
     assert players.create_daily(morning + timedelta(hours=23))["seed"] != first["seed"]
     seed, age, day = players.open_daily(first["signed"], morning + timedelta(minutes=5))
     assert (seed, age, day.isoformat()) == (first["seed"], 300, "2026-01-05")
 
 
-def test_the_challenge_has_a_ranking_of_its_own(url, runs):
-    today = datetime.now(UTC).date()
+def test_the_challenge_has_a_ranking_of_its_own(url, week):
+    today = ranking.day_of(datetime.now(UTC))
     for player in (ANA, BIA):  # the same seed for both
-        assert ask(url, "POST", daily(runs[0], today), **signed_in(player))[0] == 200
+        assert ask(url, "POST", daily(week, today), **signed_in(player))[0] == 200
     board = ask(url)[1]
     assert [row["name"] for row in board["today"]] == ["ana", "bia"]
     assert board["all"] == board["week"] == []
 
 
-def test_a_run_that_ends_after_midnight_counts_for_the_day_it_started(url, runs):
-    yesterday = datetime.now(UTC).date() - timedelta(days=1)
-    status, board = ask(url, "POST", daily(runs[0], yesterday), **signed_in(ANA))
+def test_a_run_that_ends_after_midnight_counts_for_the_day_it_started(url, week):
+    yesterday = ranking.day_of(datetime.now(UTC)) - timedelta(days=1)
+    status, board = ask(url, "POST", daily(week, yesterday), **signed_in(ANA))
     assert (status, board["today"]) == (200, [])
 
 
-def test_a_ticket_of_one_kind_is_refused_as_the_other(url, runs):
-    today = datetime.now(UTC).date()
-    swapped = {"ticket": daily(runs[0], today)["daily"], "log": runs[0]["log"], "score": 1}
+def test_a_ticket_of_one_kind_is_refused_as_the_other(url, week):
+    entry = daily(week, ranking.day_of(datetime.now(UTC)))
+    swapped = {"ticket": entry["daily"], "log": entry["log"], "score": entry["score"]}
     assert ask(url, "POST", swapped, **signed_in(ANA))[0] == 400
 
 
@@ -206,3 +218,10 @@ def test_the_best_run_of_the_day_and_erasing_it(db):
     assert [row["score"] for row in ranking.best_of_day(db, day)] == [90]
     ranking.forget(db, ANA.account)
     assert ranking.best_of_day(db, day) == []
+
+
+def test_each_day_is_checked_with_its_own_rule(week):
+    for day, run in enumerate(week):
+        assert players.replay(run["seed"], run["log"], day)["score"] == run["score"]
+        other = players.replay(run["seed"], run["log"], (day + 1) % 7)
+        assert other is None or other["score"] != run["score"]

@@ -25,7 +25,7 @@ export function createField(canvas) {
   }
 
   function take(events) {
-    for (const { type, x: ex, y: ey, kind, lap, radius } of events) {
+    for (const { type, x: ex, y: ey, kind, lap, points, radius } of events) {
       if (type === "warning") [warning, warningText] = [2.4, t.incoming(bossName(kind, lap))];
       if (radius) rings.push({ x: ex, y: ey, radius, left: 0.4, color: type === "wave" ? MINT : YELLOW });
       if (type === "explosion") shake = Math.max(shake, 4);
@@ -37,7 +37,7 @@ export function createField(canvas) {
         const angle = Math.random() * 7, speed = 50 + Math.random() * 140;
         sparks.push({ x: ex, y: ey, dx: Math.cos(angle) * speed, dy: Math.sin(angle) * speed, left: 0.5, color: SPARKS[type] });
       }
-      if (KINDS[type]) sparks.push({ x: ex, y: ey - 14, dx: 0, dy: -40, left: 0.6, color: "#fff", text: `+${KINDS[type].points * (lap ?? 1)}` });
+      if (KINDS[type]) sparks.push({ x: ex, y: ey - 14, dx: 0, dy: -40, left: 0.6, color: "#fff", text: `+${points}` });
     }
     events.length = 0;
     sparks = sparks.slice(-220);

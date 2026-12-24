@@ -1,6 +1,6 @@
 // The panels over the field, written as HTML. Only the names of the ranking come from other people.
 import { ENTRIES, maxOf } from "./guide.js";
-import { BOSSES, HEARTS, KINDS, SUPERS, UPGRADES } from "./rules.js";
+import { BOSSES, HEARTS, KINDS, SUPERS, TWISTS, UPGRADES } from "./rules.js";
 import { mine } from "./ranking.js";
 import { TEXTS, language, t } from "./texts.js";
 
@@ -22,6 +22,13 @@ const ICONS = {
   chest: "M4 11h16v8H4zM4 11V9a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2M12 10v4",
   scores: "M8 4h8v6a4 4 0 0 1-8 0zM8 6H4c0 4 2 5 4 5M16 6h4c0 4-2 5-4 5M12 14v5M8 20h8",
   daily: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4",
+  rain: "M5 14a4 4 0 0 1 1-8 6 6 0 0 1 11 1 3.5 3.5 0 0 1 1 7M8 17v3M12 16v5M16 17v3",
+  outliers: "M12 3l2 6 6-2-4 5 4 5-6-2-2 6-2-6-6 2 4-5-4-5 6 2z",
+  slow: "M7 3h10M7 21h10M8 3c0 6 8 6 8 9s-8 3-8 9M16 3c0 6-8 6-8 9s8 3 8 9",
+  fragile: "M12 20C2 13 4 5 9 5c2 0 3 2 3 2s1-2 3-2c5 0 7 8-3 15zM12 7l-2 4 4 2-2 4",
+  friday: "M12 3c1 5 6 6 6 12a6 6 0 0 1-12 0c0-3 2-4 2-6 2 1 3 2 3 4 2-3 1-7 1-10z",
+  double: "M4 8h11v12H4zM9 8V4h11v12h-5",
+  queue: "M4 5h16v4H4zM4 11h16v4H4zM4 17h16v4H4z",
   guide: "M12 6c-2-2-5-2-8-2v14c3 0 6 0 8 2 2-2 5-2 8-2V4c-3 0-6 0-8 2zM12 6v14",
   heal: "M12 20C2 13 4 5 9 5c2 0 3 2 3 2s1-2 3-2c5 0 7 8-3 15z",
 };
@@ -55,12 +62,20 @@ const levels = (run) => `<ul class="levels">${superLevels(run)}${Object.entries(
 const sounds = ({ music, effects }) => `<button type="button" data-sound="music" aria-pressed="${music}">${t.music(music)}</button>
   <button type="button" data-sound="effects" aria-pressed="${effects}">${t.effects(effects)}</button>`;
 
-export const title = (best, hasDaily) => `<h1>Data Keeper</h1>
+/** The rule of today, before the challenge starts. */
+export const challenge = (twist, left) => `${back()}<p class="tip"><b>${t.daily}</b></p><h2 class="twist">${icon(twist)}${t.twists[twist][0]}</h2>
+  <p>${t.twists[twist][1]}</p><p>${t.scoresNote.today}<br>${countdown(left)}</p>
+  <div class="row"><button type="button" class="main" data-do="start-daily">${t.play}</button><button type="button" data-do="today">${t.seeToday}</button></div>`;
+
+const countdown = (left) => t.nextDaily(Math.floor(left / 3600), Math.floor((left % 3600) / 60));
+
+/** `twist` is the rule of today, or nothing where there is no ranking. */
+export const title = (best, twist) => `<h1>Data Keeper</h1>
   <p>${t.slogan}</p>
   <div class="row"><button type="button" class="main" data-do="play">${t.play}</button><button type="button" data-do="full">${t.playFull}</button></div>
   <p>${t.help}</p>
   ${best ? `<p><b>${t.yourBest(best)}</b></p>` : ""}
-  <div class="menu"><button type="button" data-do="daily"${hasDaily ? "" : " hidden"}>${icon("daily")}${t.daily}</button><button type="button" data-do="scores">${icon("scores")}${t.scores}</button><button type="button" data-do="guide">${icon("guide")}${t.guide}</button>
+  <div class="menu"><button type="button" data-do="daily"${twist ? "" : " hidden"}>${icon("daily")}<span>${t.daily}<small>${twist ? t.twists[twist][0] : ""}</small></span></button><button type="button" data-do="scores">${icon("scores")}${t.scores}</button><button type="button" data-do="guide">${icon("guide")}${t.guide}</button>
   <div role="group" aria-label="${t.language}">${Object.keys(TEXTS).map((one) =>
     `<button type="button" data-language="${one}" lang="${one}" aria-label="${{ en: "English", pt: "Português" }[one]}" aria-pressed="${one === language}">${one.toUpperCase()}</button>`).join("")}</div></div>`;
 
@@ -88,11 +103,13 @@ const account = ({ me }) => (me
 
 /** Without a board, there is no server to have a ranking, only the runs of this device. */
 export const scores = ({ list, runs, latest, board, note, left }) => {
+  const twist = TWISTS[board?.daily.twist];
   const isDevice = !board || list === "device";
   const rows = isDevice ? runs : board[list];
   return `${back()}<h2>${t.scores}</h2>${note ? `<p class="tip">${note}</p>` : ""}
   ${board ? `<div class="tabs">${["today", "all", "week", "device"].map((one) => `<button type="button" data-list="${one}" aria-pressed="${one === list}">${t.lists[one]}</button>`).join("")}</div>` : ""}
-  <p>${rows.length ? t.scoresNote[isDevice ? "device" : list] : isDevice ? t.noScores : t.noRanking}${isDevice || list !== "today" ? "" : `<br>${t.nextDaily(Math.floor(left / 3600), Math.floor((left % 3600) / 60))}`}</p>
+  ${isDevice || list !== "today" ? "" : `<h3 class="twist">${icon(twist)}${t.twists[twist][0]}</h3>`}
+  <p>${rows.length ? t.scoresNote[isDevice ? "device" : list] : isDevice ? t.noScores : t.noRanking}${isDevice || list !== "today" ? "" : `<br>${countdown(left)}`}</p>
   ${rows.length ? (isDevice ? deviceTable(rows, latest) : rankingTable(rows)) : ""}
   <div class="row"><button type="button" class="main" data-do="${!isDevice && list === "today" ? "daily" : "play"}">${t.play}</button></div>
   ${isDevice ? "" : account(board)}`;
@@ -110,11 +127,12 @@ export const sending = (status, board, isDaily) => ({
   refused: () => t.refused,
 }[status] || String)();
 
-const nameOf = (id) => (id === "heal" ? "ROLLBACK" : (UPGRADES[id] ?? SUPERS[id])?.name ?? (t.basics[id] ?? t.enemies[id] ?? t.bosses[id])[0]);
+const nameOf = (id) => (id === "heal" ? "ROLLBACK" : (UPGRADES[id] ?? SUPERS[id])?.name ?? (t.basics[id] ?? t.enemies[id] ?? t.bosses[id] ?? t.twists[id])[0]);
 const picture = (id) => (id in KINDS ? `<canvas width="88" height="88" data-portrait="${id}"></canvas>` : icon(id));
 
 function details(id, level) {
   if (id in t.basics) return `<p>${t.basics[id][1]}</p>`;
+  if (id in t.twists) return `<p>${t.twists[id][1]}</p><p class="facts"><span>${t.days[TWISTS.indexOf(id)]}</span></p>`;
   if (id in KINDS) {
     const [, text, tip] = t.enemies[id] ?? t.bosses[id], { points, from } = KINDS[id];
     return `<p>${text}</p><p class="tip">${tip}</p><p class="facts"><span>${id in t.bosses ? t.bossOf(BOSSES.indexOf(id) + 1, BOSSES.length) : from ? t.from(clock(from)) : t.start}</span><span>${(id === "lock" ? t.pointsEach : t.points)(points)}</span></p>`;
@@ -134,7 +152,7 @@ export const guide = ({ tab, id, level }) => `${back()}<h2>${t.guide}</h2>
 
 const isSuper = (run) => run.choices[0] in SUPERS;
 
-export const upgrade = (run) => `<h2>${isSuper(run) ? t.pickSuper : t.pickUpgrade(run.level)}</h2>
+export const upgrade = (run) => `<h2>${isSuper(run) ? (run.time ? t.pickSuper : t.pickStart) : t.pickUpgrade(run.level)}</h2>
   <div class="cards${isSuper(run) ? " gold" : ""}">${run.choices.map((id, i) => {
     if (id === "heal") {
       return card(i, id, "ROLLBACK", t.upgrades.heal[0], t.hearts(run.hearts, Math.min(HEARTS, run.hearts + 2), HEARTS));

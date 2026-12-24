@@ -1,6 +1,6 @@
 // The small scenes of the guide. They are real runs, set up to show one thing at a time.
 import { createField } from "./draw.js";
-import { BOSSES, HEARTS, KINDS, SUPERS, UPGRADES, addEnemy, autopilot, choose, newRun, step } from "./rules.js";
+import { BOSSES, HEARTS, KINDS, SUPERS, TWISTS, UPGRADES, addEnemy, autopilot, choose, newRun, step } from "./rules.js";
 
 export const ENTRIES = {
   basics: ["move", "cells", "hearts", "chest"],
@@ -8,6 +8,7 @@ export const ENTRIES = {
   bosses: BOSSES,
   upgrades: [...Object.keys(UPGRADES), "heal"],
   supers: Object.keys(SUPERS),
+  daily: TWISTS,
 };
 export const maxOf = (id) => (UPGRADES[id] ?? SUPERS[id])?.max ?? 0;
 
@@ -75,6 +76,22 @@ const SCENES = {
   collector: { ...shooting({ distance: 190 }, 10), seconds: 5, start: (run) => { run.untilShot = NEVER; run.untilBlast = 2.2; } },
   firewall: { view: 360, seconds: 5, hearts: true, start: (run) => { run.untilShot = NEVER; crowd(run, 1, { distance: 130 }); }, each: (run) => { if (run.untilFirewall > 0) run.enemies = []; } },
   turbo: { ...shooting({}, 8), start: (run) => { run.untilTurbo = 2; } },
+  rain: { ...enemyScene("null", 12), view: 560 },
+  outliers: enemyScene("out", 4),
+  slow: { ...shooting({}, 7), move: around },
+  fragile: { view: 440, seconds: 7, hearts: true, start: (run) => { run.choices = null; run.supers.replica = 1; }, each: (run) => crowd(run, 7) },
+  friday: { view: 560, seconds: 14, move: autopilot, each: (run) => { run.hearts = HEARTS; crowd(run, 11, { kind: ["null", "dup", "out"][run.nextId % 3], distance: 260 }); } },
+  double: { ...shooting({}, 12), move: around },
+  queue: {
+    ...bossScene("boss"), view: 760,
+    start: (run) => {
+      boss(run, "loop");
+      const [loop] = run.enemies;
+      boss(run, "boss");
+      const table = run.enemies.find((enemy) => enemy !== loop);
+      [table.x, loop.x] = [run.x + 250, run.x - 230];
+    },
+  },
   backup: { view: 520, seconds: 6, hearts: true, start: (run) => { run.untilShot = NEVER; run.hearts = 1; crowd(run, 7, { distance: 170 }); } },
 };
 
@@ -84,7 +101,7 @@ export function createDemo(canvas, id, level, isStill) {
   let run, age, rest = 0;
 
   function restart() {
-    run = newRun(4);
+    run = newRun(4, TWISTS.includes(id) ? id : null);
     Object.assign(run, { untilEnemy: NEVER, untilBoss: NEVER, need: NEVER });
     if (id in UPGRADES) run.upgrades[id] = level;
     if (id in SUPERS) run.supers[id] = level;

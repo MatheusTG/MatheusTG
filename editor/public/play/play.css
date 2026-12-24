@@ -82,6 +82,8 @@ body:not([data-state=title], [data-state=over]) #profile { display: none; }
 .menu { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 10px; }
 .menu > button, .menu > div { min-height: 46px; display: flex; align-items: center; gap: 9px; border: 2px solid #ffffff59; border-radius: 12px; background: #1c0810b3; color: #fff; font-weight: 700; }
 .menu > button { padding: 0 18px; }
+.menu > button span { display: grid; text-align: left; line-height: 1.15; }
+.menu small { font-weight: 500; font-size: 13px; }
 .menu > button:hover { background: #fff; color: var(--ink); }
 .menu > div { gap: 0; overflow: hidden; }
 .menu > div button { align-self: stretch; min-width: 48px; border: 0; background: none; color: #fff; font-weight: 700; }
@@ -92,6 +94,10 @@ body:not([data-state=title], [data-state=over]) #profile { display: none; }
 
 .back { position: fixed; top: 10px; left: 10px; z-index: 1; min-height: 44px; padding: 0 14px; border: 0; border-radius: 10px; background: #08262b; color: #fff; font-weight: 700; }
 .back:hover { background: #000; }
+#panel[data-state=daily] { background: #0d3339; }
+.twist { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0; color: #ffd84d; }
+#panel h2.twist { font-size: 36px; }
+h2.twist svg { width: 40px; height: 40px; }
 #panel[data-state=guide], #panel[data-state=scores] { align-content: start; background: #0d3339; }
 
 table { width: min(560px, 100%); border-collapse: collapse; border-radius: 14px; background: #0005; font-variant-numeric: tabular-nums; }

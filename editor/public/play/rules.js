@@ -80,13 +80,18 @@ function random(run) {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
+// What changes in the challenge of each day, from Monday to Sunday.
+export const TWISTS = ["rain", "outliers", "slow", "fragile", "friday", "double", "queue"];
+const HEAD_START = 120; // seconds of difficulty that the run of Friday starts with
+
 /** Draws that depend only on the seed and on what they are for, whatever the player has done until then. */
 const drawsFor = (run, purpose, number) => ({ dice: Math.imul(run.seed ^ Math.imul(number * 8 + purpose, 0x9e3779b1), 0x85ebca6b) >>> 0 });
 const ENEMY = 1, BOSS = 2, LEVEL = 3, CHEST = 4;
 
-export function newRun(seed) {
-  return {
-    seed, dice: seed >>> 0, log: [], events: [],
+/** `twist` is one of TWISTS, only in the challenge of the day. */
+export function newRun(seed, twist = null) {
+  const run = {
+    seed, twist, dice: seed >>> 0, log: [], events: [],
     ticks: 0, time: 0, score: 0, cleaned: 0, over: false,
     x: 0, y: 0, face: 1, moving: false, hearts: HEARTS, safe: 0,
     level: 1, xp: 0, need: 4, choices: null,
@@ -97,7 +102,20 @@ export function newRun(seed) {
     supers: Object.fromEntries(Object.keys(SUPERS).map((id) => [id, 0])),
     untilBlast: 0, untilFirewall: 0, untilTurbo: 0, turbo: 0,
   };
+  if (twist === "fragile") {
+    run.hearts = 1;
+    run.choices = superChoices(run);
+  }
+  if (twist === "friday") Object.assign(run.upgrades, { rate: 2, multi: 1, dmg: 2 });
+  if (twist === "queue") run.untilBoss /= 2;
+  return run;
 }
+
+/** How long the run seems to have lasted, for the enemies. */
+const difficulty = (run) => run.time + (run.twist === "friday" ? HEAD_START : 0);
+
+const superChoices = (run) => pickThree(drawsFor(run, CHEST, run.opened++), Object.keys(SUPERS).filter((id) =>
+  run.supers[id] < SUPERS[id].max && !(id === "backup" && run.twist === "fragile")));
 
 // Enemies double their health every 75 seconds after the third minute, so every run ends.
 const toughness = (time) => (1 + (time / 100) * Math.sqrt(time / 100)) * doubling(Math.max(0, time - 180) / 75);
@@ -112,10 +130,10 @@ function bossHealth(run, kind, lap) {
 
 export function addEnemy(run, kind, x, y) {
   const base = KINDS[kind];
-  const hp = Math.ceil(base.hp * (base.isBoss ? 1 : toughness(run.time)));
+  const hp = Math.ceil(base.hp * (base.isBoss ? 1 : toughness(difficulty(run))));
   const enemy = {
     id: run.nextId++, kind, x, y, r: base.r, hp, full: hp,
-    speed: base.speed * (1 + Math.min(1.6, run.time / 420)),
+    speed: base.speed * (run.twist === "rain" && kind === "null" ? 1.6 : 1) * (1 + Math.min(1.6, difficulty(run) / 420)),
     flash: 0, shielded: 0, dash: random(run) * 2, dx: 0, dy: 0,
   };
   run.enemies.push(enemy);
@@ -143,14 +161,18 @@ function damage(run, enemy, amount = 1 + run.upgrades.dmg) {
   if (enemy.hp > 0) return;
   enemy.dead = true;
   run.cleaned++;
-  run.score += KINDS[enemy.kind].points * (enemy.lap ?? 1);
-  run.events.push({ type: enemy.kind, x: enemy.x, y: enemy.y, lap: enemy.lap });
+  const points = KINDS[enemy.kind].points * (enemy.lap ?? 1) * (run.twist === "outliers" && enemy.kind === "out" ? 2 : 1);
+  run.score += points;
+  run.events.push({ type: enemy.kind, x: enemy.x, y: enemy.y, points });
   if (enemy.kind === "dup") for (const side of [-14, 14]) addEnemy(run, "mini", enemy.x + side, enemy.y);
   if (enemy.pair) enemy.pair.alive--;
   if (KINDS[enemy.kind].isBoss) {
     if (!enemy.pair?.alive) run.chests.push({ x: enemy.x, y: enemy.y });
     for (let i = 0; i < 12; i++) addCell(run, enemy.x + random(run) * 80 - 40, enemy.y + random(run) * 80 - 40);
-  } else if (enemy.kind !== "mini") addCell(run, enemy.x, enemy.y);
+  } else if (enemy.kind !== "mini") {
+    addCell(run, enemy.x, enemy.y);
+    if (run.twist === "double") addCell(run, enemy.x + 18, enemy.y + 6);
+  }
 }
 
 /** At each part of its health a boss stops taking damage for a moment and calls for help. Says whether it did. */
@@ -205,7 +227,7 @@ function walk(run, x, y) {
   run.moving = size > 0.1;
   run.safe -= DT;
   if (!run.moving) return;
-  const speed = (150 * pace(run.upgrades.speed) * Math.min(1, size)) / size;
+  const speed = (150 * (run.twist === "slow" ? 0.75 : 1) * pace(run.upgrades.speed) * Math.min(1, size)) / size;
   run.x += x * speed * DT;
   run.y += y * speed * DT;
   if (Math.abs(x) > 0.1) run.face = x > 0 ? 1 : -1;
@@ -214,15 +236,20 @@ function walk(run, x, y) {
 function callEnemies(run) {
   run.untilEnemy -= DT;
   if (run.untilEnemy <= 0) {
-    run.untilEnemy = Math.max(0.2, 1.15 - run.time * 0.0038) * (run.calm > 0 ? 1.6 : 1);
+    const time = difficulty(run);
+    run.untilEnemy = Math.max(0.2, 1.15 - time * 0.0038) * (run.calm > 0 ? 1.6 : 1) * (run.twist === "rain" ? 0.5 : 1);
     const draws = drawsFor(run, ENEMY, run.arrivals++);
     const luck = random(draws);
-    const kind = run.time > KINDS.out.from && luck < 0.2 ? "out" : run.time > KINDS.dup.from && luck < 0.48 ? "dup" : "null";
-    if (run.enemies.length < 130) addFarAway(run, kind, 455, draws);
+    let kind = time > KINDS.out.from && luck < 0.2 ? "out" : time > KINDS.dup.from && luck < 0.48 ? "dup" : "null";
+    if (run.twist === "rain") kind = "null";
+    if (run.twist === "outliers" && luck > 0.5) kind = "out";
+    for (let i = run.twist === "double" ? 2 : 1; i > 0; i--) {
+      if (run.enemies.length < 130) addFarAway(run, kind, 455, draws);
+    }
   }
   if (!run.enemies.some((enemy) => enemy.lap)) run.untilBoss -= DT;
   if (run.untilBoss <= 0) {
-    run.untilBoss = BEFORE_BOSS[Math.min(run.bosses + 1, BEFORE_BOSS.length - 1)];
+    run.untilBoss = BEFORE_BOSS[Math.min(run.bosses + 1, BEFORE_BOSS.length - 1)] / (run.twist === "queue" ? 2 : 1);
     run.calm = 25; // fewer enemies while the boss is new
     callBoss(run);
   }
@@ -429,7 +456,7 @@ function openChests(run) {
   run.chests = run.chests.filter((one) => one !== chest);
   run.score += 100;
   run.events.push({ type: "chest", x: chest.x, y: chest.y });
-  const choices = pickThree(drawsFor(run, CHEST, run.opened++), Object.keys(SUPERS).filter((id) => run.supers[id] < SUPERS[id].max));
+  const choices = superChoices(run);
   if (choices.length) run.choices = choices;
   else {
     run.hearts = HEARTS;
@@ -531,7 +558,7 @@ function shoot(run) {
   if (run.untilShot <= 0) {
     const target = nearestTo(run, run);
     if (target) {
-      run.untilShot = cooldown(rate) * (run.turbo > 0 ? 0.5 : 1);
+      run.untilShot = cooldown(rate) * (run.turbo > 0 ? 0.5 : 1) * (run.twist === "slow" ? 0.6 : 1);
       run.events.push({ type: "shot" });
       const dx = target.x - run.x, dy = target.y - run.y, distance = length(dx, dy) || 1;
       for (let i = 0; i <= multi; i++) {
@@ -605,8 +632,8 @@ export function choose(run, index) {
 }
 
 // Plays a recorded run again; this is what the server will use to check a score.
-export function replay(seed, log) {
-  const run = newRun(seed);
+export function replay(seed, log, twist) {
+  const run = newRun(seed, twist);
   for (const [first, x, y] of log) {
     if (x === undefined) choose(run, first);
     else for (let i = 0; i < first && !run.over; i++) step(run, x, y);

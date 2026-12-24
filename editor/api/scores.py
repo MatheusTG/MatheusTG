@@ -27,7 +27,7 @@ class handler(Handler):
             "me": me and me.name,
             "ticket": players.create_ticket(now()),
             "daily": players.create_daily(now()),
-            "today": [describe(row) for row in ranking.best_of_day(db, now().date(), account)],
+            "today": [describe(row) for row in ranking.best_of_day(db, ranking.day_of(now()), account)],
             "all": [describe(row) for row in ranking.best(db, account)],
             "week": [describe(row) for row in ranking.best(db, account, ranking.week_of(now()))],
         } | more)
@@ -70,7 +70,7 @@ class handler(Handler):
         if not may_send:
             self.reply_json(403, {"error": "this account can't enter the ranking"})
             return
-        result = players.replay(seed, log)
+        result = players.replay(seed, log, day and day.weekday())
         if result is None or result["seconds"] > age + players.SLACK:
             raise ValueError("nobody could have played this run")
         if result["score"] != score:  # the page was open since before the rules changed

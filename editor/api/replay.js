@@ -1,14 +1,14 @@
 // Plays a run of the game again to find out its real score. Only api/scores.py can ask for it.
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { choose, newRun, step } from "../public/play/rules.js";
+import { TWISTS, choose, newRun, step } from "../public/play/rules.js";
 
 const LONGEST = 40 * 60 * 60; // steps in 40 minutes, much more than anyone survives
 const isWhole = (number, lowest, highest) => Number.isInteger(number) && number >= lowest && number <= highest;
 
 /** The result of a run that ended, or null if nobody could have played it. */
-export function check(seed, log) {
+export function check(seed, log, twist = null) {
   if (!isWhole(seed, 0, 0xffffffff) || !Array.isArray(log)) return null;
-  const run = newRun(seed);
+  const run = newRun(seed, twist === null ? null : TWISTS[twist]);
   for (const entry of log) {
     if (!Array.isArray(entry) || run.over) return null;
     const [first, x, y] = entry;
@@ -38,6 +38,6 @@ export default function handler(request, response) {
     response.status(403).json({ error: "only the server can ask for this" });
     return;
   }
-  const { seed, log } = JSON.parse(text);
-  response.status(200).json(check(seed, log));
+  const { seed, log, twist } = JSON.parse(text);
+  response.status(200).json(check(seed, log, twist));
 }

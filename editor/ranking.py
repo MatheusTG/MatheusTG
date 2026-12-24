@@ -1,11 +1,12 @@
 """The ranking of the game, in Postgres: the best run of each player in each week
 and in the challenge of each day."""
 
-from datetime import timedelta
+from datetime import datetime, time, timedelta, timezone
 
 from psycopg.rows import dict_row
 
 SHOWN = 10
+BRASILIA = timezone(timedelta(hours=-3))  # days and weeks change when they do there
 BETWEEN_RUNS = timedelta(seconds=15)  # no run is this short, and checking one takes work
 
 
@@ -13,9 +14,18 @@ class TooSoon(Exception):
     pass
 
 
+def day_of(now):
+    return now.astimezone(BRASILIA).date()
+
+
+def end_of(day):
+    return datetime.combine(day + timedelta(days=1), time(), BRASILIA)
+
+
 def week_of(now):
     """The Monday of this week."""
-    return (now - timedelta(days=now.weekday())).date()
+    day = day_of(now)
+    return day - timedelta(days=day.weekday())
 
 
 def knock(db, player, now):

@@ -6,11 +6,12 @@ import os
 import re
 import secrets
 import subprocess
-from datetime import date, datetime, time, timedelta
+from datetime import date, timedelta
 from pathlib import Path
 from typing import NamedTuple
 from urllib.request import Request, urlopen
 
+import ranking
 from session import LASTS, signature
 
 TICKET_LASTS = timedelta(days=1)
@@ -56,14 +57,14 @@ def create_ticket(now):
 
 def create_daily(now):
     """The ticket of the challenge of the day, with the same seed for everyone."""
-    day = now.date()
+    day = ranking.day_of(now)
     # nobody can know the seed of tomorrow without the key
     seed = int(signature(f"day:{day}")[:8], 16)
-    tomorrow = datetime.combine(day + timedelta(days=1), time(), now.tzinfo)
     return {
         "seed": seed,
         "signed": sign("daily", f"{seed}:{int(now.timestamp())}:{day}"),
-        "left": int((tomorrow - now).total_seconds()),
+        "twist": day.weekday(),  # which of the TWISTS in rules.js
+        "left": int((ranking.end_of(day) - now).total_seconds()),
     }
 
 
@@ -93,9 +94,9 @@ def age_of(start, now):
     return age
 
 
-def replay(seed, log):
+def replay(seed, log, twist=None):
     """What the run is worth, from the same rules that the browser uses, or None if it is not valid."""
-    text = json.dumps({"seed": seed, "log": log})
+    text = json.dumps({"seed": seed, "log": log, "twist": twist})
     if site := os.environ.get("VERCEL_PROJECT_PRODUCTION_URL"):
         body = json.dumps({"text": text, "signature": signature(f"replay:{text}")}).encode()
         request = Request(f"https://{site}/api/replay", body, {"Content-Type": "application/json"})
@@ -104,8 +105,8 @@ def replay(seed, log):
     code = """
         import { check } from "./api/replay.js";
         import { readFileSync } from "node:fs";
-        const { seed, log } = JSON.parse(readFileSync(0, "utf8"));
-        console.log(JSON.stringify(check(seed, log)));
+        const { seed, log, twist } = JSON.parse(readFileSync(0, "utf8"));
+        console.log(JSON.stringify(check(seed, log, twist)));
     """
     done = subprocess.run(
         ["node", "--input-type=module", "-e", code], cwd=Path(__file__).parent,

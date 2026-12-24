@@ -23,7 +23,17 @@ const en = {
   bestIs: (score) => `Your best is ${score}.`,
   incoming: (name) => `${name} incoming!`,
 
-  scores: "Scores", daily: "Daily challenge",
+  scores: "Scores", daily: "Daily challenge", pickStart: "Pick a super bonus to start with", seeToday: "See today's scores",
+  days: ["Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays", "Sundays"],
+  twists: {
+    rain: ["NULL rain", "Only NULLs come, but twice as many and faster."],
+    outliers: ["Outlier day", "Half of the enemies are outliers, right from the start, and each one is worth double."],
+    slow: ["Slow server", "The robot walks slower, but shoots much faster."],
+    fragile: ["No backup", "You start with 1 heart and a super bonus of your choice. ROLLBACK can bring hearts, but BACKUP is not offered."],
+    friday: ["Deploy on Friday", "The run starts as hard as if two minutes had already gone by, but you already have some upgrades."],
+    double: ["Double data", "Twice the enemies and twice the clean cells."],
+    queue: ["Boss queue", "The bosses take half the time to arrive."],
+  },
   lists: { today: "Today", all: "All time", week: "This week", device: "This device" },
   scoresNote: { today: "The daily challenge: everyone gets the same enemies and the same choices.", all: "The best run of each player.", week: "The best run of each player since Monday.", device: "Your 10 best runs on this device." },
   noRanking: "Nobody here yet. The first place is waiting for you.",
@@ -45,8 +55,9 @@ const en = {
   columns: { name: "Player", score: "Score", time: "Time", level: "Level", cleaned: "Cleaned", date: "Date" },
 
   guide: "Guide",
-  tabs: { basics: "Basics", enemies: "Enemies", bosses: "Bosses", upgrades: "Upgrades", supers: "Super bonuses" },
+  tabs: { basics: "Basics", enemies: "Enemies", bosses: "Bosses", upgrades: "Upgrades", supers: "Super bonuses", daily: "Daily challenge" },
   about: {
+    daily: "One rule for each day of the week. The run still has no end, and everyone gets the same enemies and the same choices.",
     basics: "What you need to know before the first run.",
     enemies: "They get faster and tougher as time goes by.",
     bosses: "Each one is stronger than the last. As they lose health, they are protected for a moment and come back angrier.",
@@ -134,7 +145,17 @@ const pt = {
   bestIs: (score) => `Seu recorde é ${score}.`,
   incoming: (name) => `${name} chegando!`,
 
-  scores: "Placar", daily: "Desafio do dia",
+  scores: "Placar", daily: "Desafio do dia", pickStart: "Escolha um super bônus para começar", seeToday: "Ver o placar de hoje",
+  days: ["Toda segunda", "Toda terça", "Toda quarta", "Toda quinta", "Toda sexta", "Todo sábado", "Todo domingo"],
+  twists: {
+    rain: ["Chuva de NULLs", "Só vêm NULLs, mas em dobro e mais rápidos."],
+    outliers: ["Dia dos outliers", "Metade dos inimigos são outliers, desde o início, e cada um vale o dobro."],
+    slow: ["Servidor lento", "O robô anda mais devagar, mas atira muito mais rápido."],
+    fragile: ["Sem backup", "Você começa com 1 coração e um super bônus à sua escolha. ROLLBACK pode trazer corações, mas BACKUP não aparece."],
+    friday: ["Produção na sexta", "A partida já começa difícil, como se dois minutos tivessem passado, mas você já tem algumas melhorias."],
+    double: ["Dados em dobro", "O dobro de inimigos e o dobro de células limpas."],
+    queue: ["Chefes em fila", "Os chefes demoram metade do tempo para chegar."],
+  },
   lists: { today: "Hoje", all: "Geral", week: "Semana", device: "Este aparelho" },
   scoresNote: { today: "O desafio do dia: todos enfrentam os mesmos inimigos e as mesmas escolhas.", all: "A melhor partida de cada pessoa.", week: "A melhor partida de cada pessoa desde segunda-feira.", device: "Suas 10 melhores partidas neste aparelho." },
   noRanking: "Ninguém por aqui ainda. O primeiro lugar espera por você.",
@@ -156,8 +177,9 @@ const pt = {
   columns: { name: "Pessoa", score: "Pontos", time: "Tempo", level: "Nível", cleaned: "Limpos", date: "Data" },
 
   guide: "Guia",
-  tabs: { basics: "Básico", enemies: "Inimigos", bosses: "Chefes", upgrades: "Melhorias", supers: "Super bônus" },
+  tabs: { basics: "Básico", enemies: "Inimigos", bosses: "Chefes", upgrades: "Melhorias", supers: "Super bônus", daily: "Desafio do dia" },
   about: {
+    daily: "Uma regra para cada dia da semana. A partida continua sem fim, e todos enfrentam os mesmos inimigos e as mesmas escolhas.",
     basics: "O que você precisa saber antes da primeira partida.",
     enemies: "Eles ficam mais rápidos e resistentes com o tempo.",
     bosses: "Cada um é mais forte que o anterior. Ao perder vida, ficam protegidos por um momento e voltam mais bravos.",

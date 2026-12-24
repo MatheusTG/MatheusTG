@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { ENTRIES, maxOf } from "../public/play/guide.js";
-import { BOSSES, HEARTS, KINDS, SUPERS, UPGRADES, autopilot, choose, newRun, replay, step } from "../public/play/rules.js";
+import { BOSSES, HEARTS, KINDS, SUPERS, TWISTS, UPGRADES, autopilot, choose, newRun, replay, step } from "../public/play/rules.js";
 import * as scores from "../public/play/scores.js";
 import * as screens from "../public/play/screens.js";
 import { TEXTS, bossName, speak } from "../public/play/texts.js";
@@ -218,4 +218,36 @@ test("with the same seed, the enemies and the choices are the same however someo
   });
   assert.ok(still.met.length > 40);
   assert.deepEqual(still, moving);
+});
+
+test("the challenge of each day follows its rule", () => {
+  const after = (twist, seconds) => {
+    const run = newRun(6, twist), kinds = [];
+    let last = 0;
+    if (run.choices) choose(run, 0);
+    while (run.time < seconds) {
+      Object.assign(run, { hearts: HEARTS, xp: 0, untilShot: 9, x: run.x });
+      step(run, 16, 0);
+      for (const enemy of run.enemies) if (enemy.id > last) kinds.push(enemy.kind);
+      last = run.nextId - 1;
+      run.enemies = [];
+      run.events = [];
+    }
+    return { run, kinds, bosses: run.bosses };
+  };
+  const normal = after(null, 40);
+  assert.equal(TWISTS.length, 7);
+  const rain = after("rain", 40);
+  assert.deepEqual([...new Set(rain.kinds)], ["null"]);
+  assert.ok(rain.kinds.length > normal.kinds.length * 1.8);
+  assert.ok(!normal.kinds.includes("out") && after("outliers", 40).kinds.filter((kind) => kind === "out").length > 10);
+  assert.ok(after("slow", 40).run.x < normal.run.x * 0.8);
+  assert.ok(after("friday", 15).kinds.includes("out"));
+  assert.ok(after("double", 40).kinds.length > normal.kinds.length * 1.8);
+  assert.equal(normal.bosses, 0);
+  assert.equal(after("queue", 40).bosses, 1);
+  const fragile = newRun(6, "fragile");
+  assert.equal(fragile.hearts, 1);
+  assert.equal(fragile.choices.length, 3);
+  assert.ok(!fragile.choices.includes("backup"));
 });
