@@ -28,6 +28,6 @@ def test_github_does_not_replace_the_rules_with_a_width():
     assert set(replaced) == {"(prefers-color-scheme: dark)"}
 
 
-def test_only_the_first_place_goes_to_the_right():
+def test_only_the_first_two_places_go_to_the_right():
     places = block("https://editor.test").split("</a>")
-    assert [' align="right"' in place for place in places[:SLOTS]] == [True] + [False] * (SLOTS - 1)
+    assert [' align="right"' in place for place in places[:SLOTS]] == [True] * 2 + [False] * (SLOTS - 2)

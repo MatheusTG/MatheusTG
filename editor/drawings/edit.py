@@ -38,21 +38,21 @@ def shine(theme, phone, label):
 
 
 def expand(theme, phone, label):
-    width = round(56 + len(label) * 8.3)
-    # as high as the other links; on a phone it is wide enough to push them to the next row
-    p = Picture(320 if phone else width + 2, 30, theme, label)
+    # as high as the other links; narrow on a phone, to share its row with the button of the game
+    width = round(40 + len(label) * 7.5 if phone else 56 + len(label) * 8.3)
+    p = Picture(width + 2, 30, theme, label)
     x = p.width - width - 1
     p.box(x, 1, width, 28, 14)
     clip(p, x, width, 28, 14)
-    middle = x + width - 15
-    text = x + 16
+    middle = x + width - (12 if phone else 15)
+    text = x + (12 if phone else 16)
     p.text(text, 20, 14.5, label, "ink", 600)
     size = width / 10
     grow = p.animate(
         f"0%,40%,92%,100%{{transform:scale(1)}}54%,78%{{transform:scale({size:.1f})}}", 7,
         f"{ORIGIN}center;{PACE}ease-in-out",
     )
-    p.add(f'<g clip-path="url(#button)"><circle cx="{middle}" cy="15" r="10" '
+    p.add(f'<g clip-path="url(#button)"><circle cx="{middle}" cy="15" r="{9 if phone else 10}" '
           f'fill="{p.colors["blue"]}" {grow}/></g>')
     light = p.animate("0%,43%,89%,100%{opacity:0}51%,81%{opacity:1}", 7, "opacity:0")
     p.add(f"<g {light}>")
