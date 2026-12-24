@@ -18,7 +18,8 @@ class handler(Handler):
                 pieces.check(items)
                 until = body.get("until")
                 left = until and (datetime.fromisoformat(until) - now()).total_seconds()
-                svg = pieces.render(items, 1, theme, phone, author, left)
+                places = self.places(items, 1)
+                svg = pieces.render(items, 1, theme, phone, author, left, places)
                 self.reply(200, svg.encode(), [("Content-Type", "image/svg+xml; charset=utf-8")])
             case _:
                 raise ValueError("unknown preview")

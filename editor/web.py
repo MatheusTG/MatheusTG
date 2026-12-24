@@ -11,6 +11,7 @@ from urllib.parse import parse_qsl, urlsplit
 import psycopg
 
 import pieces
+import ranking
 import session
 import storage
 from rules import EditRefused
@@ -72,6 +73,14 @@ class Handler(BaseHTTPRequestHandler):
             self.reply_json(403, {"error": str(refusal)})
         except ValueError:
             self.reply_json(400, {"error": "invalid request"})
+
+    def places(self, items, slot):
+        """The first places of the game, if the piece in this slot shows them."""
+        period = pieces.ranking_period(items, slot)
+        if period is None:
+            return []
+        with connect() as db:
+            return ranking.best(db, week=ranking.week_of(now()) if period == "week" else None)
 
     def on_air(self):
         with connect() as db:

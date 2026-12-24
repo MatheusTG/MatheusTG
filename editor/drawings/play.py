@@ -1,4 +1,4 @@
-"""The button that leads to the game, with a small scene of it."""
+"""The button that leads to the game, with a small scene of it that other pieces also use."""
 
 from drawings.svg import Picture
 
@@ -19,6 +19,13 @@ def robot(theme, phone, label):
     width = round(84 + len(label) * 8.3)
     p = Picture(width, 30, theme, label)
     p.box(1, 1, width - 2, 28, 14)
+    scene(p)
+    p.text(71, 20, 14.5, label, "ink", 600)
+    return p.svg()
+
+
+def scene(p):
+    """The robot shoots at a NULL, from 13 to 64 in a row 30 high."""
     keeper(p, 13)
     shot = p.animate(
         "0%,14%{transform:translateX(0);opacity:0}15%{transform:translateX(0);opacity:1}"
@@ -42,8 +49,6 @@ def robot(theme, phone, label):
     p.add(f"<g {points}>")
     p.text(56, 19, 11.5, "+10", "cyan", 700, "middle")
     p.add("</g>")
-    p.text(71, 20, 14.5, label, "ink", 600)
-    return p.svg()
 
 
 def keeper(p, x):
