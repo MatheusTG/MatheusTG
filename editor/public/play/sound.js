@@ -104,6 +104,7 @@ export function createBand(context, music, effects) {
     lock: (at) => EFFECTS.boss(at),
     fork: (at) => EFFECTS.boss(at),
     volley: (at) => tone(effects, at, { shape: "sawtooth", from: 500, to: 190, length: 0.18, volume: 0.09 }),
+    angry: (at) => tone(effects, at, { shape: "sawtooth", from: 90, to: 320, length: 0.45, volume: 0.2 }),
     swap: (at) => tune(at, [83, 88], 0.07, { length: 0.06, volume: 0.07 }),
     blocked: (at) => tone(effects, at, { from: 1900, to: 1500, length: 0.04, volume: 0.04 }),
     explosion: (at) => noise(effects, at, { kind: "lowpass", pitch: 900, length: 0.3, volume: 0.4 }),

@@ -1,6 +1,6 @@
 // The panels over the field, written as HTML. Nothing here comes from other people.
-import { ENTRIES, arrival, maxOf } from "./guide.js";
-import { HEARTS, KINDS, SUPERS, UPGRADES } from "./rules.js";
+import { ENTRIES, maxOf } from "./guide.js";
+import { BOSSES, HEARTS, KINDS, SUPERS, UPGRADES } from "./rules.js";
 import { TEXTS, language, t } from "./texts.js";
 
 const ICONS = {
@@ -77,8 +77,8 @@ const picture = (id) => (id in KINDS ? `<canvas width="88" height="88" data-port
 function details(id, level) {
   if (id in t.basics) return `<p>${t.basics[id][1]}</p>`;
   if (id in KINDS) {
-    const [, text, tip] = t.enemies[id] ?? t.bosses[id], { points } = KINDS[id], seconds = arrival(id);
-    return `<p>${text}</p><p class="tip">${tip}</p><p class="facts"><span>${seconds ? t.from(clock(seconds)) : t.start}</span><span>${(id === "lock" ? t.pointsEach : t.points)(points)}</span></p>`;
+    const [, text, tip] = t.enemies[id] ?? t.bosses[id], { points, from } = KINDS[id];
+    return `<p>${text}</p><p class="tip">${tip}</p><p class="facts"><span>${id in t.bosses ? t.bossOf(BOSSES.indexOf(id) + 1, BOSSES.length) : from ? t.from(clock(from)) : t.start}</span><span>${(id === "lock" ? t.pointsEach : t.points)(points)}</span></p>`;
   }
   const max = maxOf(id);
   return `<p>${(t.upgrades[id] ?? t.supers[id])[0]}.</p>

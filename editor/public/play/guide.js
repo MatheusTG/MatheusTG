@@ -1,6 +1,6 @@
 // The small scenes of the guide. They are real runs, set up to show one thing at a time.
 import { createField } from "./draw.js";
-import { BETWEEN_BOSSES, BOSSES, HEARTS, KINDS, SUPERS, UPGRADES, addEnemy, autopilot, choose, newRun, step } from "./rules.js";
+import { BOSSES, HEARTS, KINDS, SUPERS, UPGRADES, addEnemy, autopilot, choose, newRun, step } from "./rules.js";
 
 export const ENTRIES = {
   basics: ["move", "cells", "hearts", "chest"],
@@ -28,6 +28,7 @@ function boss(run, kind) {
   run.bosses = BOSSES.indexOf(kind);
   run.untilBoss = 0;
   run.upgrades.rate = 4;
+  run.upgrades.dmg = kind === "fork" ? 6 : 2;
   step(run, 0, 0);
   run.events = [];
   for (const enemy of run.enemies) {
@@ -106,5 +107,3 @@ export function createDemo(canvas, id, level, isStill) {
     field.draw(run, isStill ? 0 : passed, { view: scene.view, hearts: scene.hearts });
   };
 }
-
-export const arrival = (id) => KINDS[id].from ?? (BOSSES.indexOf(id) + 1) * BETWEEN_BOSSES;
