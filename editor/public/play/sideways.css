@@ -162,6 +162,9 @@ th:last-child, td:last-child { padding-right: 12px; }
 dd { font-size: 22px; }
 
 @media (max-width: 799px) {
+  .menu { gap: 6px; }
+  .menu > button { padding: 0 10px; gap: 7px; }
+  .menu > div button { min-width: 42px; }
   .worlds span { display: none; }
   .worlds button { grid-template-columns: auto auto; align-items: center; justify-content: center; }
   .worlds small { grid-row: 1 / 3; }
