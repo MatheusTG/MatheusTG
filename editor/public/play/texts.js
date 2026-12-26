@@ -29,6 +29,7 @@ const en = {
   bestIs: (score) => `Your best is ${score}.`,
   incoming: (name) => `${name} incoming!`,
   deal: {
+    bonus: (points, times) => `Bonus: ${points} (×${times})`,
     undone: "Transaction undone", open: "COMMIT is open", how: "Stay in the circle until it fills up to keep your bonus. If something hits you first, you lose it.",
     lost: (points) => `${points} bonus points were lost before a COMMIT.`,
   },
@@ -94,7 +95,7 @@ const en = {
     cells: ["Clean cells", "Most enemies leave one when they are cleaned. Get close to pick them up: they fill the bar at the bottom and take you to the next level."],
     hearts: ["Hearts", "You have 5. Each hit takes one, and the robot blinks for a moment while nothing can hurt it. The run ends when they are all gone."],
     chest: ["Boss chest", "Bosses drop it. Walk to it to pick a super bonus. If it is out of sight, a yellow arrow shows the way."],
-    deal: ["Transaction", "Only in endless runs. Each enemy you clean also puts its points in a bonus, and cleaning many without being hit makes it count up to 5 times. It only becomes score if you stay for a second in a COMMIT circle, which opens now and then and soon closes. Lose a heart first and the bonus is gone. Databases work like this too: until the COMMIT, everything can be undone."],
+    deal: ["Transaction", "Only in endless runs. Each enemy you clean also puts its points in a bonus, and cleaning 15, 40, 80 and 140 in a row without losing a heart makes it count 2, 3, 4 and 5 times. It only becomes score if you stay for a second in a COMMIT circle, which opens now and then and soon closes. Lose a heart first and the bonus is gone. Databases work like this too: until the COMMIT, everything can be undone."],
     bomb: ["DROP TABLE", "Beat the first four bosses of an endless run, or of the daily challenge, and until the end of that run you get a bomb every 30 seconds. It wipes out everything where it falls and leaves a mark on the floor. Press its button and then the place, or drag it there. In SQL, DROP TABLE deletes a whole table."],
   },
   enemies: {
@@ -188,6 +189,7 @@ const pt = {
   bestIs: (score) => `Seu recorde é ${score}.`,
   incoming: (name) => `${name} chegando!`,
   deal: {
+    bonus: (points, times) => `Bônus: ${points} (×${times})`,
     undone: "Transação desfeita", open: "COMMIT aberto", how: "Fique no círculo até ele encher para guardar o bônus. Se levar dano antes, você o perde.",
     lost: (points) => `${points} pontos de bônus se perderam antes do COMMIT.`,
   },
@@ -253,7 +255,7 @@ const pt = {
     cells: ["Células limpas", "Quase todo inimigo deixa uma ao ser limpo. Chegue perto para recolher: elas enchem a barra de baixo e levam você ao próximo nível."],
     hearts: ["Corações", "Você tem 5. Cada golpe tira um, e o robô pisca por um momento em que nada o atinge. A partida acaba quando todos somem."],
     chest: ["Baú do chefe", "Os chefes deixam um. Ande até ele para escolher um super bônus. Se ele estiver fora da tela, uma seta amarela mostra o caminho."],
-    deal: ["Transação", "Só no modo infinito. Cada inimigo limpo também soma seus pontos a um bônus, e limpar muitos sem levar dano faz ele valer até 5 vezes. Ele só vira pontuação se você ficar um segundo em um círculo de COMMIT, que abre de tempos em tempos e logo fecha. Se perder um coração antes, o bônus some. Nos bancos de dados é assim: até o COMMIT, tudo pode ser desfeito."],
+    deal: ["Transação", "Só no modo infinito. Cada inimigo limpo também soma seus pontos a um bônus, e limpar 15, 40, 80 e 140 seguidos sem perder coração faz ele valer 2, 3, 4 e 5 vezes. Ele só vira pontuação se você ficar um segundo em um círculo de COMMIT, que abre de tempos em tempos e logo fecha. Se perder um coração antes, o bônus some. Nos bancos de dados é assim: até o COMMIT, tudo pode ser desfeito."],
     bomb: ["DROP TABLE", "Vença os quatro primeiros chefes de uma partida, no modo infinito ou no desafio do dia, e até o fim dela você tem uma bomba a cada 30 segundos. Ela apaga tudo onde cai e deixa uma marca no chão. Aperte o botão dela e depois o lugar, ou arraste até lá. Em SQL, DROP TABLE apaga uma tabela inteira."],
   },
   enemies: {

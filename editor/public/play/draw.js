@@ -1,7 +1,7 @@
 // Draws a run on the canvas. It only reads the run, apart from taking its events.
 import { target } from "./campaign.js";
 import { SKINS } from "./progress.js";
-import { BOMB, CHARGE, DEAL, HEARTS, KINDS, chains, isHidden, shields } from "./rules.js";
+import { BOMB, CHARGE, DEAL, HEARTS, KINDS, chains, isHidden, pending, shields } from "./rules.js";
 import { drawFloor, drawLegacy, drawOver, drawUnder } from "./scenery.js";
 import { CORAL, INK, MINT, YELLOW, box, dot, eyes, line, shadow } from "./shapes.js";
 import { bossName, t } from "./texts.js";
@@ -144,7 +144,7 @@ export function createField(canvas) {
       if (Math.abs(hole.x - left - viewWidth / 2) < viewWidth / 2 + BOMB.radius && Math.abs(hole.y - top - viewHeight / 2) < viewHeight / 2 + BOMB.radius) drawHole(x, hole);
     }
     for (const zone of run.zones) drawZone(x, zone);
-    if (run.deal?.spot) drawSpot(x, run.deal.spot, run.time);
+    if (run.deal?.spot) drawSpot(x, run.deal.spot, run.time, pending(run.deal));
     for (const drop of run.drops) drawTarget(x, drop.x, drop.y, 1);
     for (const cell of run.cells) drawCell(x, cell, run.time);
     for (const chest of run.chests) drawChest(x, chest, run.time);
@@ -321,8 +321,8 @@ function drawChest(x, chest, time) {
   x.restore();
 }
 
-/** Where the points of the transaction are kept. The ring shows how much time is left. */
-function drawSpot(x, spot, time) {
+/** Where the `points` of the transaction are kept. The ring shows how much time is left. */
+function drawSpot(x, spot, time, points) {
   const isLate = spot.left < 4 && Math.sin(time * 14) > 0;
   dot(x, spot.x, spot.y, DEAL.radius, isLate ? "#7ff0e222" : "#7ff0e24d");
   if (spot.held) dot(x, spot.x, spot.y, DEAL.radius * Math.min(1, spot.held / DEAL.hold), "#7ff0e2b3"); // how much of the load is done
@@ -339,9 +339,11 @@ function drawSpot(x, spot, time) {
   x.lineWidth = 4;
   x.strokeStyle = INK;
   x.lineJoin = "round";
-  x.strokeText("COMMIT", spot.x, spot.y);
-  x.fillStyle = "#fff";
-  x.fillText("COMMIT", spot.x, spot.y);
+  for (const [text, y, color] of [["COMMIT", points ? -9 : 0, "#fff"], [points ? `+${points}` : "", 11, YELLOW]]) {
+    x.strokeText(text, spot.x, spot.y + y);
+    x.fillStyle = color;
+    x.fillText(text, spot.x, spot.y + y);
+  }
 }
 
 function drawChain(x, a, b) {

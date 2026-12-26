@@ -1,6 +1,6 @@
 // The panels over the field, written as HTML. Only the names of the ranking come from other people.
 import { ENTRIES, maxOf } from "./guide.js";
-import { BOMB, BOSSES, COMBOS, HEARTS, KINDS, SUPERS, TWISTS, UPGRADES } from "./rules.js";
+import { BOMB, BOSSES, CLOCK, COMBOS, HEARTS, KINDS, SUPERS, TWISTS, UPGRADES } from "./rules.js";
 import { mine } from "./ranking.js";
 import { TEXTS, language, t } from "./texts.js";
 
@@ -145,7 +145,7 @@ function details(id, level) {
   if (id in t.twists) return `<p>${t.twists[id][1]}</p><p class="facts"><span>${t.days[TWISTS.indexOf(id)]}</span></p>`;
   if (id in KINDS) {
     const [, text, tip] = t.enemies[id] ?? t.bosses[id], { points, grown, from } = KINDS[id];
-    return `<p>${text}</p><p class="tip">${tip}</p><p class="facts"><span>${id in t.bosses ? t.bossOf(BOSSES.indexOf(id) + 1, BOSSES.length) : from ? t.from(clock(from)) : t.start}</span><span>${grown ? t.pointsGrown(points, grown) : (id === "lock" ? t.pointsEach : t.points)(points)}</span></p>`;
+    return `<p>${text}</p><p class="tip">${tip}</p><p class="facts"><span>${id in t.bosses ? t.bossOf(BOSSES.indexOf(id) + 1, BOSSES.length) : from ? t.from(clock(Math.round(from / CLOCK))) : t.start}</span><span>${grown ? t.pointsGrown(points, grown) : (id === "lock" ? t.pointsEach : t.points)(points)}</span></p>`;
   }
   if (id in COMBOS) return `<p>${t.combos[id]}.</p><p class="facts"><span>${t.needs(COMBOS[id].of.map(nameOf))}</span></p><p class="origin">${t.origins[id]}</p>`;
   const max = maxOf(id);
