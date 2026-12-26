@@ -1,12 +1,13 @@
 import { createField, drawPortrait } from "./draw.js";
 import { ENTRIES, createDemo, maxOf } from "./guide.js";
-import { COMBOS, KINDS, TWISTS, autopilot, choose, newRun, replay, step } from "./rules.js";
+import { BOMB, COMBOS, KINDS, TWISTS, autopilot, choose, newRun, replay, step, throwBomb } from "./rules.js";
 import { STAGES, WORLDS, newStage, progress as partOf } from "./campaign.js";
 import * as map from "./map.js";
 import * as journey from "./progress.js";
 import { SIGN_IN, createRanking, isWorthSending } from "./ranking.js";
 import * as scores from "./scores.js";
 import * as screens from "./screens.js";
+import { createAim } from "./aim.js";
 import { createControls } from "./controls.js";
 import { createSound } from "./sound.js";
 import { bossName, language, speak, t } from "./texts.js";
@@ -15,6 +16,7 @@ const $ = (id) => document.getElementById(id);
 const panel = $("panel");
 const field = createField($("field"));
 const controls = createControls($("field"), { pause: pauseOrGoBack, full: toggleFull, pick, mute: toggleSound, turn: turnMap });
+const aim = createAim($("field"), $("bomb"), { reach: field.reach, isReady, isStick: controls.isStick, drop });
 const sound = createSound();
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
@@ -22,7 +24,7 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const storage = (() => { try { return localStorage; } catch { return null; } })();
 
 let run = opening();
-let state = "title"; // title, playing, choosing, paused, over, guide, scores, daily, map, cleared, failed, ending
+let state = "title"; // title, playing, choosing, gift, paused, over, guide, scores, daily, map, cleared, failed, ending
 let from = "title"; // the screen that opened the guide, the scores or the challenge
 let shownAt = 0;
 let shownBuild = "";
@@ -44,6 +46,7 @@ let place = { id: journey.nextStage(campaign, false), isHard: false }; // the on
 let drawMap = null;
 let wonFor = 0; // seconds since the stage was won
 let sayUntil = 0;
+let hasSeenGift = false; // whether the bomb of this run was already explained
 
 function savedLanguage() {
   try { return storage.getItem("data-keeper-language"); } catch { return null; }
@@ -66,9 +69,11 @@ function show(next, html = "") {
   panel.innerHTML = html;
   panel.hidden = !html;
   panel.dataset.state = state;
-  $("hud").hidden = !["playing", "choosing", "paused"].includes(state);
+  $("hud").hidden = !["playing", "choosing", "gift", "paused"].includes(state);
   $("pause").hidden = state !== "playing";
   controls.release();
+  aim.release();
+  showBomb();
   document.body.dataset.state = state;
   sound.muffle(state !== "playing");
   if (html) {
@@ -85,6 +90,7 @@ function start() {
   $("goal").hidden = true;
   $("mode").textContent = isDaily ? t.twists[twist][0] : "";
   run = newRun(ticket?.seed ?? crypto.getRandomValues(new Uint32Array(1))[0], twist);
+  hasSeenGift = false;
   entry = null;
   status = "none";
   ranking.load(); // the ticket of the next run
@@ -289,6 +295,7 @@ function pauseOrGoBack() {
   if (["guide", "scores", "daily"].includes(state)) goBack();
   else if (state === "map") showTitle();
   else if (["cleared", "failed", "ending"].includes(state)) showMap();
+  else if (state === "gift") takeGift();
   else togglePause();
 }
 
@@ -348,6 +355,47 @@ function pick(index) {
   sound.effect(isCombo ? "chest" : "pick");
 }
 
+// a function, because the controls are created before there is a run
+function isReady() {
+  return state === "playing" && run.bomb?.left <= 0;
+}
+
+/** Throws the bomb at a place given from the robot. */
+function drop(place) {
+  if (isReady()) throwBomb(run, ...place.map((one) => Math.max(-BOMB.reach, Math.min(BOMB.reach, Math.round(one)))));
+}
+
+function showBomb() {
+  const button = $("bomb");
+  button.hidden = state !== "playing" || !run.bomb;
+  $("field").classList.toggle("aiming", aim.isChosen());
+  button.classList.toggle("chosen", aim.isChosen());
+  if (button.hidden) return;
+  const seconds = Math.max(0, Math.ceil(run.bomb.left));
+  button.classList.toggle("ready", isReady());
+  button.style.setProperty("--part", `${(1 - Math.max(0, run.bomb.left) / BOMB.wait) * 100}%`);
+  if (button.lastElementChild.textContent === String(seconds || "")) return;
+  button.lastElementChild.textContent = seconds || "";
+  button.ariaLabel = t.bomb.label(seconds);
+}
+
+/** Explains the bomb, a moment after the boss that gives it is gone. */
+function showGift() {
+  hasSeenGift = true;
+  rest = 0;
+  show("gift", screens.gift(matchMedia("(pointer: coarse)").matches));
+  demo = createDemo($("demo"), "bomb", 0, calm.matches);
+  sound.effect("won");
+}
+
+function takeGift() {
+  // a key or a click meant for the field must not close it by accident
+  if (performance.now() - shownAt < 600) return;
+  demo = null;
+  show("playing");
+  sound.carryOn();
+}
+
 function toggleSound() {
   const isOn = !(sound.wanted.music || sound.wanted.effects);
   setSound({ music: isOn, effects: isOn });
@@ -401,13 +449,13 @@ function frame(now) {
     } else if (run.choices) {
       rest = 0;
       show("choosing", screens.upgrade(run));
-    }
+    } else if (run.bomb && !hasSeenGift && run.time > run.bomb.since + 0.8) showGift();
     updateHud();
   }
   if (state === "ending") moveParade(calm.matches ? 0 : passed);
-  if (state === "guide") demo(passed);
+  if (state === "guide" || state === "gift") demo(passed);
   else if (state === "map") drawMap(passed);
-  else if (state !== "scores" && state !== "daily") field.draw(run, ["playing", "over", "failed", "ending"].includes(state) ? passed : 0, { stick: controls.stick(), hud: ["playing", "choosing", "paused"].includes(state), isTitle: state === "title" || state === "ending" });
+  else if (state !== "scores" && state !== "daily") field.draw(run, ["playing", "over", "failed", "ending"].includes(state) ? passed : 0, { stick: state === "playing" ? controls.stick() : null, hud: ["playing", "choosing", "paused"].includes(state), isTitle: state === "title" || state === "ending", aim: isReady() ? aim.place() : null });
   requestAnimationFrame(frame);
 }
 
@@ -416,6 +464,7 @@ function updateHud() {
   if (run.plan) $("goal").style.setProperty("--part", `${partOf(run) * 100}%`);
   if (run.time > sayUntil && $("say").firstChild) $("say").replaceChildren();
   $("clock").textContent = screens.clock(run.time);
+  showBomb();
   const levels = Object.values({ ...run.upgrades, ...run.supers, ...run.combos }).join();
   if (levels !== shownBuild) {
     $("build").innerHTML = screens.build(run.upgrades);
@@ -475,6 +524,7 @@ panel.addEventListener("click", (event) => {
   else if (button.dataset.do === "next") showMap({ id: STAGES[STAGES.findIndex(({ id }) => id === place.id) + 1].id });
   else if (button.dataset.do === "ending") showEnding();
   else if (button.dataset.do === "continue") togglePause();
+  else if (button.dataset.do === "take") takeGift();
   else if (button.dataset.do === "back") goBack();
   else if (button.dataset.list) {
     ({ list } = button.dataset);
@@ -571,6 +621,7 @@ function resume(saved) {
     if (trip) place = trip;
     run = replay(saved.seed, saved.log, saved.twist, trip ? newStage(trip.id, saved.seed, trip.isHard) : undefined);
     if (trip) readyStage();
+    hasSeenGift = Boolean(run.bomb);
     if (run.choices) show("choosing", screens.upgrade(run));
     else showPaused();
     updateHud();
@@ -581,6 +632,6 @@ function resume(saved) {
   requestAnimationFrame(frame);
 }
 const hot = window.claude?.hot;
-hot?.snapshot?.(() => (["playing", "paused", "choosing"].includes(state === "guide" ? from : state) ? { seed: run.seed, log: run.log, twist: run.twist, trip } : {}));
+hot?.snapshot?.(() => (["playing", "paused", "choosing", "gift"].includes(state === "guide" ? from : state) ? { seed: run.seed, log: run.log, twist: run.twist, trip } : {}));
 if (hot?.ready) hot.ready(resume);
 else resume(hot?.data);

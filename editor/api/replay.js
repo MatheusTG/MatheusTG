@@ -1,6 +1,6 @@
 // Plays a run of the game again to find out its real score. Only api/scores.py can ask for it.
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { TWISTS, choose, newRun, step } from "../public/play/rules.js";
+import { BOMB, TWISTS, choose, newRun, step, throwBomb } from "../public/play/rules.js";
 
 const LONGEST = 40 * 60 * 60; // steps in 40 minutes, much more than anyone survives
 const isWhole = (number, lowest, highest) => Number.isInteger(number) && number >= lowest && number <= highest;
@@ -14,6 +14,8 @@ export function check(seed, log, twist = null) {
     const [first, x, y] = entry;
     if (entry.length === 1) {
       if (!isWhole(first, 0, 2) || !choose(run, first)) return null;
+    } else if (entry.length === 2) {
+      if (!isWhole(first, -BOMB.reach, BOMB.reach) || !isWhole(x, -BOMB.reach, BOMB.reach) || !throwBomb(run, first, x)) return null;
     } else {
       if (entry.length !== 3 || !isWhole(first, 1, LONGEST - run.ticks) || !isWhole(x, -16, 16) || !isWhole(y, -16, 16)) return null;
       for (let i = 0; i < first; i++) {

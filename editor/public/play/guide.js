@@ -1,9 +1,9 @@
 // The small scenes of the guide. They are real runs, set up to show one thing at a time.
 import { createField } from "./draw.js";
-import { BOSSES, CHARGE, COMBOS, HEARTS, KINDS, SUPERS, TWISTS, UPGRADES, addEnemy, autopilot, choose, newRun, step } from "./rules.js";
+import { BOSSES, CHARGE, COMBOS, HEARTS, KINDS, SUPERS, TWISTS, UPGRADES, addEnemy, autopilot, choose, newRun, step, throwBomb } from "./rules.js";
 
 export const ENTRIES = {
-  basics: ["move", "cells", "hearts", "chest"],
+  basics: ["move", "cells", "hearts", "chest", "bomb"],
   enemies: Object.keys(KINDS).filter((kind) => kind !== "mini" && !KINDS[kind].isBoss),
   bosses: BOSSES,
   upgrades: [...Object.keys(UPGRADES), "heal"],
@@ -42,6 +42,15 @@ function boss(run, kind) {
   }
 }
 
+/** A group of enemies on one side, and the bomb on its way to them. */
+function gather(run, side) {
+  for (let i = 0; i < 9; i++) addEnemy(run, i % 4 ? "null" : "dup", run.x + side * (270 + (i % 3) * 38), run.y - 45 + Math.floor(i / 3) * 42);
+}
+const aimed = (run) => {
+  const side = run.ticks < 200 ? 1 : -1, part = Math.min(1, (run.ticks % 210) / 80);
+  return [Math.round(240 + (side * 165 - 240) * part), Math.round(110 * (1 - part))]; // from the corner of its button
+};
+
 /** `view` is how much of the field fits in the width, and `each` runs before every step. */
 const enemyScene = (kind, count, options) => ({ view: 440, seconds: 14, move: autopilot, each: (run) => { run.hearts = HEARTS; crowd(run, count, { kind, ...options }); } });
 const bossScene = (kind) => ({ view: 680, seconds: 18, move: autopilot, start: (run) => boss(run, kind), each: (run) => { run.hearts = HEARTS; } });
@@ -55,6 +64,17 @@ const SCENES = {
   },
   hearts: { view: 360, seconds: 8, hearts: true, start: (run) => { run.untilShot = NEVER; }, each: (run) => crowd(run, 2, { distance: 150 }) },
   chest: { view: 440, seconds: 4, move: () => [14, 0], start: (run) => run.chests.push({ x: 240, y: 0 }) },
+  bomb: {
+    view: 560, seconds: 8, aim: (run) => (run.bomb.left > 0 ? null : aimed(run)),
+    start: (run) => { run.untilShot = NEVER; run.bomb = { left: 0, since: 0 }; gather(run, 1); },
+    each: (run) => {
+      if (run.ticks === 100 || run.ticks === 320) throwBomb(run, ...aimed(run));
+      if (run.ticks === 210) {
+        run.bomb.left = 0; // a real one takes 30 seconds
+        gather(run, -1);
+      }
+    },
+  },
   null: enemyScene("null", 4),
   dup: enemyScene("dup", 2),
   out: enemyScene("out", 2),
@@ -149,6 +169,6 @@ export function createDemo(canvas, id, level, isStill) {
   if (isStill) for (let i = 0; i < 100; i++) advance();
   return (passed) => {
     if (!isStill) for (rest += passed; rest >= 1 / 60; rest -= 1 / 60) advance();
-    field.draw(run, isStill ? 0 : passed, { view: scene.view, hearts: scene.hearts });
+    field.draw(run, isStill ? 0 : passed, { view: scene.view, hearts: scene.hearts, aim: scene.aim?.(run) });
   };
 }

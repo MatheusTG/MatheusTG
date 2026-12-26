@@ -69,6 +69,8 @@ export const COMBOS = {
   truncate: { name: "TRUNCATE", of: ["dmg", "pierce"] },
 };
 const JUMPS = 2; // enemies that a hit reaches with JOIN
+/** Won with the first four bosses, once in a run: the player chooses where it falls. */
+export const BOMB = { name: "DROP TABLE", wait: 30, fuse: 0.5, radius: 130, reach: 450, bossShare: 0.12 };
 export const CHARGE = 30; // cells that VACUUM needs for each wave
 
 function power(base, times) {
@@ -127,6 +129,7 @@ export function newRun(seed, twist = null) {
     supers: Object.fromEntries(Object.keys(SUPERS).map((id) => [id, 0])),
     untilBlast: 0, untilFirewall: 0, untilTurbo: 0, turbo: 0,
     plan: null, won: false, drag: 1, picked: 0, hits: 0, kills: {},
+    bomb: null, drops: [], holes: [],
     combos: Object.fromEntries(Object.keys(COMBOS).map((id) => [id, 0])), charge: 0,
   };
   if (twist === "fragile") {
@@ -218,6 +221,7 @@ export function damage(run, enemy, amount = 1 + run.upgrades.dmg) {
     addCell(run, enemy.x, enemy.y);
     if (run.twist === "double") addCell(run, enemy.x + 18, enemy.y + 6);
   }
+  if (enemy.kind === "fork" && !run.plan) run.bomb ??= { left: 0, since: run.time };
   if (!run.combos.truncate) return;
   run.events.push({ type: "burst", x: enemy.x, y: enemy.y, radius: 80 });
   for (const other of near) damage(run, other);
@@ -293,6 +297,7 @@ export function step(run, moveX, moveY) {
   spinShields(run);
   useSupers(run);
   shoot(run);
+  fallBombs(run);
   if (moveDangers(run)) return;
   run.enemies = run.enemies.filter((enemy) => !enemy.dead);
   collect(run);
@@ -506,6 +511,37 @@ function useSupers(run) {
     other.x += (run.x + (i ? 46 : -46) - other.x) * 0.09;
     other.y += (run.y + 16 - other.y) * 0.09;
   });
+}
+
+/** Throws the bomb at a place given from the robot, in whole numbers. Says whether it could. */
+export function throwBomb(run, dx, dy) {
+  if (run.over || run.choices || !run.bomb || run.bomb.left > 0) return false;
+  if (Math.abs(dx) > BOMB.reach || Math.abs(dy) > BOMB.reach) return false;
+  run.bomb.left = BOMB.wait;
+  run.drops.push({ x: run.x + dx, y: run.y + dy, left: BOMB.fuse });
+  run.events.push({ type: "thrownbomb", x: run.x, y: run.y });
+  run.log.push([dx, dy]);
+  return true;
+}
+
+function fallBombs(run) {
+  if (run.bomb?.left > 0) {
+    run.bomb.left -= DT;
+    if (run.bomb.left <= 0) run.events.push({ type: "loaded" });
+  }
+  for (const drop of run.drops) {
+    drop.left -= DT;
+    if (drop.left > 0) continue;
+    const { x, y } = drop, isNear = (one, size = 0) => length(one.x - x, one.y - y) < BOMB.radius + size;
+    run.holes.push({ x, y });
+    run.events.push({ type: "drop", x, y, radius: BOMB.radius });
+    run.bullets = run.bullets.filter((bullet) => !isNear(bullet));
+    // the copies that a duplicate leaves are at the end of the same list, so they go too
+    for (const enemy of run.enemies) {
+      if (isNear(enemy, enemy.r)) damage(run, enemy, KINDS[enemy.kind].isBoss ? Math.ceil(enemy.full * BOMB.bossShare) : enemy.hp);
+    }
+  }
+  run.drops = run.drops.filter((drop) => drop.left > 0);
 }
 
 /** Bullets, explosions and the chain. Says whether the run ended. */
@@ -843,6 +879,7 @@ export function choose(run, index) {
 export function replay(seed, log, twist, run = newRun(seed, twist)) {
   for (const [first, x, y] of log) {
     if (x === undefined) choose(run, first);
+    else if (y === undefined) throwBomb(run, first, x);
     else for (let i = 0; i < first && !run.over; i++) step(run, x, y);
     run.events = [];
   }

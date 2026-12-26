@@ -6,7 +6,7 @@ const KEYS = {
 
 export function createControls(canvas, { pause, full, pick, mute, turn }) {
   const held = new Set();
-  let stick = null;
+  let stick = null, hasTouch = matchMedia("(pointer: coarse)").matches;
 
   addEventListener("keydown", (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -23,24 +23,36 @@ export function createControls(canvas, { pause, full, pick, mute, turn }) {
   addEventListener("keyup", (event) => held.delete(event.code));
   addEventListener("blur", () => held.clear());
 
+  /** Always in the same place, at the bottom left, where the thumb already is. */
+  const center = () => {
+    const { clientWidth: width, clientHeight: height } = canvas;
+    return { x: 100, y: height - (width > height && height <= 500 ? 112 : 240) };
+  };
+  const isStick = (event) => event.pointerType !== "mouse" && Math.hypot(event.clientX - center().x, event.clientY - center().y) < 120;
+
+  function follow(event) {
+    const { x, y } = center(), dx = (event.clientX - x) / 46, dy = (event.clientY - y) / 46;
+    const size = Math.max(1, Math.hypot(dx, dy));
+    [stick.dx, stick.dy] = [dx / size, dy / size];
+  }
+
   canvas.addEventListener("pointerdown", (event) => {
     event.preventDefault();
-    stick = { id: event.pointerId, x: event.clientX, y: event.clientY, dx: 0, dy: 0 };
+    if (event.pointerType !== "mouse") hasTouch = true;
+    if (stick || !isStick(event)) return;
+    stick = { id: event.pointerId };
+    follow(event);
     canvas.setPointerCapture(event.pointerId);
   });
-  canvas.addEventListener("pointermove", (event) => {
-    if (stick?.id !== event.pointerId) return;
-    const dx = (event.clientX - stick.x) / 40, dy = (event.clientY - stick.y) / 40;
-    const size = Math.max(1, Math.hypot(dx, dy));
-    stick.dx = dx / size;
-    stick.dy = dy / size;
-  });
+  canvas.addEventListener("pointermove", (event) => { if (stick?.id === event.pointerId) follow(event); });
   for (const name of ["pointerup", "pointercancel"]) {
     canvas.addEventListener(name, (event) => { if (stick?.id === event.pointerId) stick = null; });
   }
 
   return {
-    stick: () => stick,
+    isStick,
+    /** Where to draw it, or nothing without a touch screen. */
+    stick: () => (hasTouch ? { dx: 0, dy: 0, ...stick, ...center() } : null),
     // a key still held when a panel closes keeps working; the finger has to touch again
     release: () => { stick = null; },
     move() {

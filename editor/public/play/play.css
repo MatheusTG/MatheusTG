@@ -46,6 +46,26 @@ body:not([data-state=title], [data-state=over]) #profile { display: none; }
 #sound .cross, #sound.off .waves { display: none; }
 #sound.off .cross { display: inline; }
 
+/* the bomb: the ring fills up while it loads */
+#field.aiming { cursor: crosshair; }
+#bomb { position: fixed; right: 18px; bottom: 186px; z-index: 1; width: 72px; height: 72px; display: grid; place-items: center; padding: 0; border: 3px solid var(--ink); border-radius: 50%; background: radial-gradient(circle, #1c0810 0 57%, #0000 58%), conic-gradient(#ffd84d var(--part, 0%), #0009 0); color: #ffffff8c; touch-action: none; }
+#bomb svg { width: 34px; height: 34px; grid-area: 1 / 1; }
+#bomb b { grid-area: 1 / 1; font-size: 24px; color: #fff; font-variant-numeric: tabular-nums; }
+#bomb.ready { background: #ffd84d; color: var(--ink); animation: ready .5s ease-out; }
+#bomb:not(.ready) svg { display: none; }
+@keyframes ready { from { scale: 1.35; } }
+.sideways { display: none; font-weight: 700; color: #ffd84d; }
+@media (pointer: coarse) and (orientation: portrait) { .sideways { display: block; } }
+#bomb.chosen { outline: 4px solid #fff; outline-offset: 3px; }
+@media (pointer: coarse) {
+  #bomb { right: 34px; bottom: 198px; width: 84px; height: 84px; }
+}
+@media (prefers-reduced-motion: reduce) { #bomb.ready { animation: none; } }
+#panel[data-state=gift] { background: #0d3339f2; }
+.won { display: grid; justify-items: center; gap: 14px; width: min(560px, 100%); }
+.won > div { display: grid; justify-items: center; gap: 12px; }
+.won #demo { border-radius: 14px; }
+
 /* levels of the upgrades, always in sight while playing */
 #build { position: absolute; bottom: 18px; left: 50%; translate: -50%; display: flex; gap: 6px; max-width: calc(100% - 16px); }
 #build li { display: grid; justify-items: center; gap: 4px; min-width: 42px; padding: 6px; border-radius: 10px; background: #0009; }
@@ -74,6 +94,8 @@ body:not([data-state=title], [data-state=over]) #profile { display: none; }
 #panel h2 { font-size: 28px; line-height: 1.15; }
 #panel .big { font-size: 72px; line-height: 1; font-weight: 700; }
 #panel p { max-width: 46ch; }
+/* boxes that only matter with the phone on its side, in sideways.css */
+.sides, .sides > div, .choices { display: contents; }
 .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .row button { min-height: 50px; padding: 0 24px; border: 0; border-radius: 12px; background: #fff; font-weight: 700; }
 .row .main { background: var(--coral); font-size: 19px; padding: 0 34px; }
@@ -284,5 +306,6 @@ dd { margin: 0; font-size: 28px; font-weight: 700; line-height: 1.1; }
   #supers svg { grid-row: auto; }
   #build li { padding: 6px 4px; }
   #score { font-size: 24px; }
+  #hud:has(#goal:not([hidden])) #score { font-size: 18px; }
   [data-state=playing] #sound { display: none; } /* there it is on the pause screen */
 }
