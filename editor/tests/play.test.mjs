@@ -409,6 +409,20 @@ test("Wrong Type stays still and isn't a target until the robot gets close", () 
   assert.ok(run.enemies[0].awake);
 });
 
+test("Wrong Type breaks when it touches the robot, takes one heart at most and gives nothing", () => {
+  const run = combined(null, [[60, 0]], 5, "mimic");
+  wait(run, 5);
+  assert.equal(run.hearts, HEARTS - 1);
+  assert.equal(run.enemies.length, 0);
+  assert.deepEqual([run.score, run.cleaned, run.cells.length], [0, 0, 0]);
+
+  const safe = combined(null, [[60, 0]], 5, "mimic");
+  safe.safe = 3;
+  wait(safe, 5);
+  assert.equal(safe.hearts, HEARTS);
+  assert.equal(safe.enemies.length, 0);
+});
+
 test("Zero-Day crosses the field once, and leaves a chest only when it is cleaned", () => {
   const run = combined(null, [[400, 0]], 5, "zero");
   run.y = 0;
