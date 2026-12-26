@@ -3,7 +3,7 @@ import { createField } from "./draw.js";
 import { BOSSES, CHARGE, COMBOS, HEARTS, KINDS, SUPERS, TWISTS, UPGRADES, addEnemy, autopilot, choose, newRun, step, throwBomb } from "./rules.js";
 
 export const ENTRIES = {
-  basics: ["move", "cells", "hearts", "chest", "bomb"],
+  basics: ["move", "cells", "hearts", "chest", "deal", "bomb"],
   enemies: Object.keys(KINDS).filter((kind) => kind !== "mini" && !KINDS[kind].isBoss),
   bosses: BOSSES,
   upgrades: [...Object.keys(UPGRADES), "heal"],
@@ -64,6 +64,11 @@ const SCENES = {
   },
   hearts: { view: 360, seconds: 8, hearts: true, start: (run) => { run.untilShot = NEVER; }, each: (run) => crowd(run, 2, { distance: 150 }) },
   chest: { view: 440, seconds: 4, move: () => [14, 0], start: (run) => run.chests.push({ x: 240, y: 0 }) },
+  deal: {
+    view: 520, seconds: 9, move: (run) => (run.time > 3 && run.x < 186 ? [16, 0] : STILL),
+    start: (run) => { Object.assign(run.deal, { pot: 130, streak: 12, spot: { x: 190, y: 0, left: 8, held: 0 } }); run.upgrades.rate = 3; },
+    each: (run) => { run.safe = 1; crowd(run, run.deal.commits ? 0 : 5); },
+  },
   bomb: {
     view: 560, seconds: 8, aim: (run) => (run.bomb.left > 0 ? null : aimed(run)),
     start: (run) => { run.untilShot = NEVER; run.bomb = { left: 0, since: 0 }; gather(run, 1); },
@@ -147,6 +152,7 @@ export function createDemo(canvas, id, level, isStill) {
   function restart() {
     run = newRun(4, TWISTS.includes(id) ? id : null);
     Object.assign(run, { untilEnemy: NEVER, untilBoss: NEVER, need: NEVER });
+    if (id !== "deal") run.deal = null;
     if (id in UPGRADES) run.upgrades[id] = level;
     if (id in SUPERS) run.supers[id] = level;
     if (id in COMBOS) {

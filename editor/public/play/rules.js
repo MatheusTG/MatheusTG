@@ -71,6 +71,8 @@ export const COMBOS = {
 const JUMPS = 2; // enemies that a hit reaches with JOIN
 /** Won with the first four bosses, once in a run: the player chooses where it falls. */
 export const BOMB = { name: "DROP TABLE", wait: 30, fuse: 0.5, radius: 130, reach: 450, bossShare: 0.12 };
+// The transaction of an endless run: points that only count at a COMMIT. `steps` are the enemies cleaned for each time more.
+export const DEAL = { steps: [15, 40, 80, 140], gap: 26, open: 8, hold: 1, far: 330, radius: 44 };
 export const CHARGE = 30; // cells that VACUUM needs for each wave
 
 function power(base, times) {
@@ -110,7 +112,7 @@ const HEAD_START = 120; // seconds of difficulty that the run of Friday starts w
 
 /** Draws that depend only on the seed and on what they are for, whatever the player has done until then. */
 const drawsFor = (run, purpose, number) => ({ dice: Math.imul(run.seed ^ Math.imul(number * 8 + purpose, 0x9e3779b1), 0x85ebca6b) >>> 0 });
-const ENEMY = 1, BOSS = 2, LEVEL = 3, CHEST = 4;
+const ENEMY = 1, BOSS = 2, LEVEL = 3, CHEST = 4, SPOT = 5;
 
 /**
  * `twist` is one of TWISTS, only in the challenge of the day. A stage of the campaign sets `plan`, with what is
@@ -130,6 +132,7 @@ export function newRun(seed, twist = null) {
     untilBlast: 0, untilFirewall: 0, untilTurbo: 0, turbo: 0,
     plan: null, won: false, drag: 1, picked: 0, hits: 0, kills: {},
     bomb: null, drops: [], holes: [],
+    deal: twist ? null : { pot: 0, streak: 0, spot: null, wait: DEAL.gap, spots: 0, commits: 0, lost: 0 },
     combos: Object.fromEntries(Object.keys(COMBOS).map((id) => [id, 0])), charge: 0,
   };
   if (twist === "fragile") {
@@ -210,6 +213,7 @@ export function damage(run, enemy, amount = 1 + run.upgrades.dmg) {
   const points = Math.round(base + (grown - base) * (enemy.growth ?? 0)) * (enemy.lap ?? 1) * (run.twist === "outliers" && enemy.kind === "out" ? 2 : 1);
   run.score += points;
   run.events.push({ type: enemy.kind, x: enemy.x, y: enemy.y, points });
+  if (run.deal) addToDeal(run, points);
   if (enemy.kind === "dup") for (const side of [-14, 14]) addEnemy(run, "mini", enemy.x + side, enemy.y);
   if (enemy.kind === "zero") run.chests.push({ x: enemy.x, y: enemy.y });
   for (let i = 2 * (enemy.loot ?? 0); i > 0; i--) addCell(run, enemy.x + random(run) * 70 - 35, enemy.y + random(run) * 70 - 35);
@@ -225,6 +229,53 @@ export function damage(run, enemy, amount = 1 + run.upgrades.dmg) {
   if (!run.combos.truncate) return;
   run.events.push({ type: "burst", x: enemy.x, y: enemy.y, radius: 80 });
   for (const other of near) damage(run, other);
+}
+
+/** How many times the points of the transaction count. */
+export const timesOf = (deal) => 1 + DEAL.steps.filter((step) => deal.streak >= step).length;
+export const pending = (deal) => deal.pot * timesOf(deal);
+
+function addToDeal(run, points) {
+  const before = timesOf(run.deal);
+  run.deal.pot += points;
+  run.deal.streak++;
+  if (timesOf(run.deal) > before) run.events.push({ type: "times", x: run.x, y: run.y, times: timesOf(run.deal) });
+}
+
+/** Ends the transaction, and says how much was in it. */
+function closeDeal({ deal }) {
+  const points = pending(deal);
+  deal.pot = deal.streak = 0;
+  return points;
+}
+
+/** Opens a COMMIT from time to time, away from the robot, and keeps the points when it stays there for a moment. */
+function moveDeal(run) {
+  const { deal } = run;
+  if (!deal.spot) {
+    deal.wait -= DT;
+    if (deal.wait > 0 || !deal.pot) return;
+    const angle = random(drawsFor(run, SPOT, deal.spots++)) * TAU;
+    deal.spot = { x: run.x + cos(angle) * DEAL.far, y: run.y + sin(angle) * DEAL.far, left: DEAL.open, held: 0 };
+    run.events.push({ type: "spot", x: deal.spot.x, y: deal.spot.y });
+    return;
+  }
+  const { spot } = deal, { x, y } = spot;
+  if (deal.pot > 0 && length(x - run.x, y - run.y) < DEAL.radius) {
+    if (!spot.held) run.events.push({ type: "holding", x, y });
+    spot.held += DT; // it doesn't close meanwhile
+  } else {
+    spot.held = deal.pot ? Math.max(0, spot.held - 2 * DT) : 0;
+    spot.left -= DT;
+  }
+  const isKept = spot.held >= DEAL.hold;
+  if (isKept) {
+    const points = closeDeal(run);
+    run.score += points;
+    deal.commits++;
+    run.events.push({ type: "commit", x, y, points, radius: 120 });
+  }
+  if (isKept || spot.left <= 0) [deal.spot, deal.wait] = [null, DEAL.gap];
 }
 
 /** Disappears and comes back somewhere else around the robot. */
@@ -302,6 +353,7 @@ export function step(run, moveX, moveY) {
   run.enemies = run.enemies.filter((enemy) => !enemy.dead);
   collect(run);
   openChests(run);
+  if (run.deal) moveDeal(run);
   run.plan?.after(run);
   if (run.over || run.won) return;
   if (run.xp >= run.need && !run.choices) levelUp(run);
@@ -467,6 +519,10 @@ export function hurt(run) {
   run.hearts--;
   run.hits++;
   run.events.push({ type: "hurt", x: run.x, y: run.y });
+  if (run.deal) {
+    run.deal.lost = closeDeal(run);
+    if (run.deal.lost) run.events.push({ type: "undone", x: run.x, y: run.y, points: run.deal.lost });
+  }
   if (run.hearts > 0) return;
   if (run.supers.backup) {
     run.supers.backup = 0;

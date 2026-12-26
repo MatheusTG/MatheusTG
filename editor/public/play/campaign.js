@@ -397,6 +397,7 @@ export function newStage(id, seed, isHard = false) {
   };
   run.scene = { lanes: [], waves: 0, lagged: 0, guests: 0, untilLane: own.lanes?.[0] ?? 0, untilLitter: 2 };
   if (own.arena) run.scene.arena = { x: 0, y: 0, r: own.arena[0], toX: 0, toY: 0, out: 0 };
+  run.deal = null; // only in endless runs
   run.need = 2; // the first upgrade comes right away
   if (isHard) run.hearts = 3;
   GOALS[own.goal.type].start?.(run, own.goal);

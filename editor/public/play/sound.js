@@ -156,6 +156,11 @@ export function createBand(context, music, effects) {
     absorbed: (at) => tone(effects, at, { shape: "sine", from: 1300, to: 500, length: 0.25, volume: 0.25 }),
     revive: (at) => tune(at, [60, 67, 72, 79, 84], 0.09, { length: 0.25, volume: 0.13 }),
     chest: (at) => tune(at, [67, 71, 74, 79, 83, 86], 0.06, { shape: "triangle", length: 0.22, volume: 0.25 }),
+    times: (at) => tune(at, [79, 84, 91], 0.05, { shape: "triangle", length: 0.14, volume: 0.22 }),
+    spot: (at) => tune(at, [71, 78], 0.12, { shape: "triangle", length: 0.2, volume: 0.2 }),
+    holding: (at) => tone(effects, at, { shape: "triangle", from: 330, to: 990, length: 0.9, volume: 0.14 }),
+    commit: (at) => tune(at, [67, 72, 76, 79, 84, 88], 0.05, { shape: "triangle", length: 0.24, volume: 0.28 }),
+    undone: (at) => tune(at + 0.12, [67, 63, 58, 51], 0.09, { length: 0.16, volume: 0.13 }),
     over: (at) => tune(at, [69, 65, 62, 57], 0.17, { shape: "triangle", length: 0.34, volume: 0.3 }),
     record: (at) => tune(at, [72, 72, 79, 76, 79, 84], 0.12, { length: 0.24, volume: 0.14 }),
   };
@@ -184,7 +189,7 @@ export function connect(context) {
 
 export const layersAt = (time) => (time < 20 ? 1 : time < 45 ? 2 : time < 120 ? 3 : 4);
 
-const GAPS = { shot: 0.09, null: 0.05, mini: 0.05, dup: 0.05, out: 0.06, cache: 0.05, code: 0.05, hop: 0.08, leak: 0.06, mimic: 0.06, reveal: 0.1, cell: 0.035, blocked: 0.12, explosion: 0.09, serverhit: 0.12, link: 0.08, burst: 0.08 };
+const GAPS = { shot: 0.09, null: 0.05, mini: 0.05, dup: 0.05, out: 0.06, cache: 0.05, code: 0.05, hop: 0.08, leak: 0.06, mimic: 0.06, reveal: 0.1, cell: 0.035, blocked: 0.12, explosion: 0.09, serverhit: 0.12, holding: 0.9, link: 0.08, burst: 0.08 };
 
 export function createSound() {
   const wanted = read();

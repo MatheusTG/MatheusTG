@@ -23,6 +23,7 @@ const ICONS = {
   truncate: "M4 6h16M4 11h6M14 11h6M4 16h3M17 16h3M12 9v11M9 17l3 3 3-3",
   move: "M12 3v18M3 12h18M12 3 9 6M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3",
   cells: "M5 5h14v14H5zM8.5 12l2.5 2.5 4.5-5",
+  deal: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M8 12.5l3 3 5.5-6.5",
   bomb: "M10 8a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M6.8 14.5a3.2 3.2 0 0 1 3.2-3.2M14 9c1-3 2.5-4 4.5-3.5M20.5 2v1M22.5 6h-1M22 3l-.6.6",
   chest: "M4 11h16v8H4zM4 11V9a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2M12 10v4",
   scores: "M8 4h8v6a4 4 0 0 1-8 0zM8 6H4c0 4 2 5 4 5M16 6h4c0 4-2 5-4 5M12 14v5M8 20h8",
@@ -192,6 +193,7 @@ export const paused = (run, wanted) => `<h2>${t.paused}</h2>
 export const over = (run, best, isRecord) => `<div class="sides"><div><h2>${isRecord ? t.record : t.over}</h2>
   <p class="big">${run.score}</p>
   <p>${t.summary(run.level, run.cleaned, clock(run.time))}${isRecord ? "" : ` ${t.bestIs(best)}`}</p>
+  ${run.deal?.lost ? `<p class="lost">${t.deal.lost(run.deal.lost)}</p>` : ""}
   <div id="sending" role="status"></div>
   <div class="row"><button type="button" class="main" data-do="play">${t.again}</button><button type="button" data-do="scores">${t.scores}</button><button type="button" data-do="title">${t.menu}</button></div></div>
   <div>${levels(run)}</div></div>`;

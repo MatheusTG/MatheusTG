@@ -1,6 +1,6 @@
 import { createField, drawPortrait } from "./draw.js";
 import { ENTRIES, createDemo, maxOf } from "./guide.js";
-import { BOMB, COMBOS, KINDS, TWISTS, autopilot, choose, newRun, replay, step, throwBomb } from "./rules.js";
+import { BOMB, COMBOS, KINDS, TWISTS, autopilot, choose, newRun, replay, step, throwBomb, timesOf } from "./rules.js";
 import { STAGES, WORLDS, newStage, progress as partOf } from "./campaign.js";
 import * as map from "./map.js";
 import * as journey from "./progress.js";
@@ -46,6 +46,8 @@ let place = { id: journey.nextStage(campaign, false), isHard: false }; // the on
 let drawMap = null;
 let wonFor = 0; // seconds since the stage was won
 let sayUntil = 0;
+let knowsCommit = false; // whether a COMMIT was already explained
+let isExplaining = false; // whether that explanation may still be over the field
 let hasSeenGift = false; // whether the bomb of this run was already explained
 
 function savedLanguage() {
@@ -55,6 +57,7 @@ function savedLanguage() {
 /** A run already in progress, to be the scene behind the title. */
 function opening() {
   const scene = newRun(11);
+  scene.deal = null;
   for (let i = 0; i < 60 * 50 && !scene.over; i++) {
     if (scene.choices) choose(scene, 0);
     step(scene, ...autopilot(scene));
@@ -168,7 +171,7 @@ function readyStage() {
 function say(text) {
   const [first, second = ""] = text.split("|");
   $("say").replaceChildren(...[first && Object.assign(document.createElement("b"), { textContent: first }), second && Object.assign(document.createElement("span"), { textContent: second })].filter(Boolean));
-  sayUntil = (run.plan ? run.time : 0) + 6;
+  sayUntil = run.time + 6;
 }
 
 function endStage() {
@@ -459,8 +462,23 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+/** The points still at risk, and the first COMMIT explained. */
+function showDeal() {
+  const { deal } = run;
+  $("deal").textContent = deal?.pot ? `+${deal.pot} × ${timesOf(deal)}` : "";
+  const isFacing = run.enemies.some(({ kind }) => KINDS[kind].isBoss); // the bar of a boss takes the place of the explanation
+  if (isExplaining && (!deal?.spot || isFacing)) {
+    isExplaining = false;
+    if (deal) say("");
+  }
+  if (!deal?.spot || knowsCommit || isFacing) return;
+  knowsCommit = isExplaining = true;
+  say(`${t.deal.open}|${t.deal.how}`);
+}
+
 function updateHud() {
   $("score").textContent = run.plan ? map.counter(run) : run.score;
+  showDeal();
   if (run.plan) $("goal").style.setProperty("--part", `${partOf(run) * 100}%`);
   if (run.time > sayUntil && $("say").firstChild) $("say").replaceChildren();
   $("clock").textContent = screens.clock(run.time);
