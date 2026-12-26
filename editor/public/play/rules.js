@@ -103,6 +103,7 @@ export function random(run) {
 
 // What changes in the challenge of each day, from Monday to Sunday.
 export const TWISTS = ["rain", "outliers", "slow", "fragile", "friday", "double", "queue"];
+const CLOCK = 0.9; // the difficulty of an endless run grows this much slower than the time
 const HEAD_START = 120; // seconds of difficulty that the run of Friday starts with
 
 /** Draws that depend only on the seed and on what they are for, whatever the player has done until then. */
@@ -137,8 +138,8 @@ export function newRun(seed, twist = null) {
   return run;
 }
 
-/** How long the run seems to have lasted, for the enemies. */
-const difficulty = (run) => run.plan ? run.plan.difficulty(run) : run.time + (run.twist === "friday" ? HEAD_START : 0);
+/** How long the run seems to have lasted, for the enemies: how often they arrive, which ones, their health and speed. */
+const difficulty = (run) => run.plan ? run.plan.difficulty(run) : run.time * CLOCK + (run.twist === "friday" ? HEAD_START : 0);
 
 export const superChoices = (run) => pickThree(drawsFor(run, CHEST, run.opened++), Object.keys(SUPERS).filter((id) =>
   run.supers[id] < SUPERS[id].max && !(id === "backup" && run.twist === "fragile")));

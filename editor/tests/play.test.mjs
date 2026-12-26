@@ -324,6 +324,12 @@ function wait(run, seconds, move = [0, 0]) {
   for (let i = 0; i < seconds * 60; i++) { run.untilShot = 9; step(run, ...move); }
 }
 
+test("the difficulty of an endless run grows a little slower than its time", () => {
+  const speedAt = (time, twist) => addEnemy(Object.assign(newRun(1, twist), { time }), "null", 0, 0).speed / KINDS.null.speed;
+  assert.ok(Math.abs(speedAt(420) - 1.9) < 1e-9);
+  assert.ok(Math.abs(speedAt(0, "friday") - (1 + 120 / 420)) < 1e-9);
+});
+
 test("the rarer enemies only arrive after their time, each with its share", () => {
   const met = {};
   for (let seed = 1; seed <= 12; seed++) {
