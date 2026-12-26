@@ -188,6 +188,8 @@ dd { font-size: 22px; }
   .levels li, .levels .combo { min-height: 28px; padding-block: 1px; }
   .levels em { max-width: 104px; font-size: 11px; line-height: 1.05; }
   #panel .big { font-size: 38px; }
+  #panel .lost { font-size: 13px; line-height: 1.15; }
+  [data-state=over] .sides > div { gap: 5px; }
   #panel[data-state=guide] { gap: 6px; padding-bottom: 6px; }
   #panel[data-state=guide] .tabs button { min-height: 30px; }
   .entries button { min-height: 58px; }
