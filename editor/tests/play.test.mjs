@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { ENTRIES, maxOf } from "../public/play/guide.js";
-import { BOSSES, CHARGE, COMBOS, HEARTS, KINDS, SUPERS, TWISTS, UPGRADES, addEnemy, autopilot, choose, newRun, replay, step } from "../public/play/rules.js";
+import { BOMB, BOSSES, CHARGE, COMBOS, HEARTS, KINDS, SUPERS, TWISTS, UPGRADES, addEnemy, autopilot, choose, newRun, replay, step, throwBomb } from "../public/play/rules.js";
 import * as scores from "../public/play/scores.js";
 import * as screens from "../public/play/screens.js";
 import { TEXTS, bossName, speak } from "../public/play/texts.js";
@@ -92,6 +92,54 @@ test("only the open padlock of Deadlock takes damage, and the chest comes after 
   step(run, 0, 0);
   assert.ok(closed.dead);
   assert.equal(run.chests.length, 1);
+});
+
+/** A run that has just won the bomb, with nobody around. */
+function armed() {
+  const run = facing(3);
+  Object.assign(run.enemies[0], { hp: 1, x: 300, y: 0 });
+  run.shots.push({ x: 300, y: 0, dx: 0, dy: 0, left: 1, hits: 1, met: [] });
+  step(run, 0, 0);
+  Object.assign(run, { enemies: [], chests: [], cells: [], untilShot: 1e9, untilBoss: 1e9 });
+  return run;
+}
+const waitFor = (run, seconds) => { for (let i = 0; i < seconds * 60; i++) step(run, 0, 0); };
+
+test("only the fourth boss gives the bomb, and it is ready right away", () => {
+  assert.equal(throwBomb(facing(3), 0, 0), false);
+  const run = armed();
+  assert.equal(run.bomb.left, 0);
+  assert.equal(throwBomb(run, BOMB.reach + 1, 0), false);
+  assert.ok(throwBomb(run, 100, 0));
+  assert.equal(throwBomb(run, 100, 0), false);
+  waitFor(run, BOMB.wait - 1);
+  assert.equal(throwBomb(run, 100, 0), false);
+  waitFor(run, 1.1);
+  assert.ok(throwBomb(run, 100, 0));
+});
+
+test("the bomb cleans what is around it, copies too, and leaves a hole without hurting the robot", () => {
+  const run = armed();
+  for (const [kind, x] of [["null", 90], ["dup", 120], ["null", 400]]) addEnemy(run, kind, x, 0);
+  run.bullets.push({ x: 60, y: 60, dx: 0, dy: 0, left: 9 });
+  throwBomb(run, 60, 0);
+  waitFor(run, BOMB.fuse + 0.1);
+  assert.deepEqual(run.enemies.map(({ kind }) => kind), ["null"]);
+  assert.equal(run.bullets.length, 0);
+  assert.equal(run.hearts, HEARTS);
+  waitFor(run, 5);
+  assert.deepEqual(run.holes, [{ x: 60, y: 0 }]);
+});
+
+test("the bomb takes only a part of the health of a boss", () => {
+  const run = armed();
+  run.untilBoss = 0;
+  step(run, 0, 0);
+  const [boss] = run.enemies;
+  throwBomb(run, 0, 0);
+  Object.assign(run.drops[0], { y: boss.y, x: boss.x, left: 0 });
+  step(run, 0, 0);
+  assert.equal(boss.hp, boss.full - Math.ceil(boss.full * BOMB.bossShare));
 });
 
 test("a chest offers super bonuses", () => {

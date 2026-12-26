@@ -10,7 +10,8 @@ const en = {
   slogan: "Clean the dirty data. Survive as long as you can.",
   play: "Play", again: "Play again", restart: "Restart",
   resume: "Continue", back: "← Back", menu: "Main menu", language: "Language",
-  help: "Walk with WASD or the arrows, or drag your finger. The robot shoots by itself. Pick up clean cells to level up.",
+  help: "Walk with WASD or the arrows, or with the stick on a touch screen. The robot shoots by itself. Pick up clean cells to level up.",
+  sideways: "Turn your phone sideways to play better.",
   yourBest: (score) => `Your best: ${score}`,
   level: (level) => `Level ${level}`,
   levelOf: (level, max) => `Level ${level} of ${max}`,
@@ -27,6 +28,13 @@ const en = {
   summary: (level, cleaned, time) => `Level ${level}, ${cleaned} dirty values cleaned in ${time}.`,
   bestIs: (score) => `Your best is ${score}.`,
   incoming: (name) => `${name} incoming!`,
+  bomb: {
+    won: "You beat the first four bosses", take: "Got it", every: (seconds) => `A bomb every ${seconds} seconds, wherever you want`,
+    text: (seconds) => `A bomb that wipes out everything around the place where it falls. Bosses only lose part of their health, and it never hurts you. It loads again in ${seconds} seconds, and it is yours until the end of this run.`,
+    mouse: "Click the bomb button and then the place, or drag the bomb there. Click the button again to give up.",
+    touch: "Tap the bomb button and then the place, or drag the bomb there. Tap the button again to give up.",
+    label: (seconds) => (seconds ? `Bomb: ready in ${seconds} s` : "Bomb: ready"),
+  },
 
   scores: "Scores", daily: "Daily challenge", pickStart: "Pick a super bonus to start with", seeToday: "See today's scores",
   days: ["Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays", "Sundays"],
@@ -78,10 +86,11 @@ const en = {
   bossOf: (number, count) => `Boss ${number} of ${count}`,
   seeLevel: (level) => `See level ${level}`,
   basics: {
-    move: ["Walk", "Use WASD, the arrows or your finger. The robot shoots the closest enemy by itself, so your job is to stay out of the way."],
+    move: ["Walk", "Use WASD, the arrows or, on a touch screen, the stick at the bottom left. The robot shoots the closest enemy by itself, so your job is to stay out of the way."],
     cells: ["Clean cells", "Most enemies leave one when they are cleaned. Get close to pick them up: they fill the bar at the bottom and take you to the next level."],
     hearts: ["Hearts", "You have 5. Each hit takes one, and the robot blinks for a moment while nothing can hurt it. The run ends when they are all gone."],
     chest: ["Boss chest", "Bosses drop it. Walk to it to pick a super bonus. If it is out of sight, a yellow arrow shows the way."],
+    bomb: ["DROP TABLE", "Beat the first four bosses of an endless run, or of the daily challenge, and until the end of that run you get a bomb every 30 seconds. It wipes out everything where it falls and leaves a mark on the floor. Press its button and then the place, or drag it there. In SQL, DROP TABLE deletes a whole table."],
   },
   enemies: {
     null: ["NULL", "An empty value: nobody knows what should be there. It walks straight to you.", "Easy alone, dangerous in groups. Keep moving so they don't surround you."],
@@ -155,7 +164,8 @@ const pt = {
   slogan: "Limpe os dados sujos. Sobreviva o quanto puder.",
   play: "Jogar", again: "Jogar de novo", restart: "Recomeçar",
   resume: "Continuar", back: "← Voltar", menu: "Tela inicial", language: "Idioma",
-  help: "Ande com WASD ou as setas, ou arraste o dedo. O robô atira sozinho. Recolha células limpas para subir de nível.",
+  help: "Ande com WASD ou as setas, ou com o analógico na tela do celular. O robô atira sozinho. Recolha células limpas para subir de nível.",
+  sideways: "Deite o celular para jogar melhor.",
   yourBest: (score) => `Seu recorde: ${score}`,
   level: (level) => `Nível ${level}`,
   levelOf: (level, max) => `Nível ${level} de ${max}`,
@@ -172,6 +182,13 @@ const pt = {
   summary: (level, cleaned, time) => `Nível ${level}, ${cleaned} dados sujos limpos em ${time}.`,
   bestIs: (score) => `Seu recorde é ${score}.`,
   incoming: (name) => `${name} chegando!`,
+  bomb: {
+    won: "Você venceu os quatro primeiros chefes", take: "Entendi", every: (seconds) => `Uma bomba a cada ${seconds} segundos, onde você quiser`,
+    text: (seconds) => `Uma bomba que apaga tudo em volta de onde cai. Os chefes perdem só uma parte da vida, e ela nunca machuca você. Carrega de novo em ${seconds} segundos e é sua até o fim desta partida.`,
+    mouse: "Clique no botão da bomba e depois no lugar, ou arraste a bomba até lá. Para desistir, clique no botão de novo.",
+    touch: "Toque no botão da bomba e depois no lugar, ou arraste a bomba até lá. Para desistir, toque no botão de novo.",
+    label: (seconds) => (seconds ? `Bomba: pronta em ${seconds} s` : "Bomba: pronta"),
+  },
 
   scores: "Placar", daily: "Desafio do dia", pickStart: "Escolha um super bônus para começar", seeToday: "Ver o placar de hoje",
   days: ["Toda segunda", "Toda terça", "Toda quarta", "Toda quinta", "Toda sexta", "Todo sábado", "Todo domingo"],
@@ -223,10 +240,11 @@ const pt = {
   bossOf: (number, count) => `Chefe ${number} de ${count}`,
   seeLevel: (level) => `Ver o nível ${level}`,
   basics: {
-    move: ["Andar", "Use WASD, as setas ou o dedo. O robô atira sozinho no inimigo mais próximo, então o seu trabalho é não ser atingido."],
+    move: ["Andar", "Use WASD, as setas ou, no celular, o analógico embaixo à esquerda. O robô atira sozinho no inimigo mais próximo, então o seu trabalho é não ser atingido."],
     cells: ["Células limpas", "Quase todo inimigo deixa uma ao ser limpo. Chegue perto para recolher: elas enchem a barra de baixo e levam você ao próximo nível."],
     hearts: ["Corações", "Você tem 5. Cada golpe tira um, e o robô pisca por um momento em que nada o atinge. A partida acaba quando todos somem."],
     chest: ["Baú do chefe", "Os chefes deixam um. Ande até ele para escolher um super bônus. Se ele estiver fora da tela, uma seta amarela mostra o caminho."],
+    bomb: ["DROP TABLE", "Vença os quatro primeiros chefes de uma partida, no modo infinito ou no desafio do dia, e até o fim dela você tem uma bomba a cada 30 segundos. Ela apaga tudo onde cai e deixa uma marca no chão. Aperte o botão dela e depois o lugar, ou arraste até lá. Em SQL, DROP TABLE apaga uma tabela inteira."],
   },
   enemies: {
     null: ["NULL", "Um valor vazio: ninguém sabe o que deveria estar ali. Anda direto até você.", "Sozinho é fácil, em grupo é perigoso. Não pare, para não ser cercado."],

@@ -1,22 +1,22 @@
 // Draws a run on the canvas. It only reads the run, apart from taking its events.
 import { target } from "./campaign.js";
 import { SKINS } from "./progress.js";
-import { CHARGE, HEARTS, KINDS, chains, isHidden, shields } from "./rules.js";
+import { BOMB, CHARGE, HEARTS, KINDS, chains, isHidden, shields } from "./rules.js";
 import { drawFloor, drawLegacy, drawOver, drawUnder } from "./scenery.js";
-import { CORAL, INK, MINT, YELLOW, box, dot, eyes, shadow } from "./shapes.js";
+import { CORAL, INK, MINT, YELLOW, box, dot, eyes, line, shadow } from "./shapes.js";
 import { bossName, t } from "./texts.js";
 
 const SPARKS = { null: "#d8324a", dup: "#ef7cc0", mini: "#ef7cc0", out: YELLOW, cache: "#c9a26b", code: "#4fc38a", hop: "#4fc38a", leak: "#5b8def", thief: "#f29b38", mimic: "#e5533d", reveal: CORAL, zero: YELLOW, legacy: "#6dff8f", node: MINT, serverhit: CORAL, thrown: CORAL, crash: CORAL, boss: CORAL, hurt: "#fff", level: MINT,
-  loop: "#4fc3f7", lock: YELLOW, fork: CORAL, explosion: YELLOW, angry: CORAL, chest: YELLOW, revive: MINT, absorbed: MINT, turbo: YELLOW };
+  loop: "#4fc3f7", lock: YELLOW, fork: CORAL, explosion: YELLOW, drop: CORAL, angry: CORAL, chest: YELLOW, revive: MINT, absorbed: MINT, turbo: YELLOW };
 const PARTY = [MINT, CORAL, YELLOW, "#fff", "#a48bff", "#ef7cc0"];
-const BIG = ["legacy", "node", "crash", "zero", "boss", "loop", "lock", "fork", "angry", "level", "chest", "revive"];
+const BIG = ["drop", "legacy", "node", "crash", "zero", "boss", "loop", "lock", "fork", "angry", "level", "chest", "revive"];
 const FONT = '"Space Grotesk", system-ui, sans-serif';
 
 export function createField(canvas) {
   const x = canvas.getContext("2d");
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   let look = SKINS[0];
-  let sparks = [], rings = [], links = [], shake = 0, warning = 0, warningText = "";
+  let sparks = [], rings = [], links = [], shake = 0, warning = 0, warningText = "", shown = null;
 
   /** Every screen sees the same area, so a bigger one is no advantage. */
   function fit(view) {
@@ -36,7 +36,7 @@ export function createField(canvas) {
       if (to) links.push({ x: ex, y: ey, to, left: 0.18 });
       if (type === "explosion") shake = Math.max(shake, 4);
       if (type === "angry" || type === "thrown") shake = 9;
-      if (type === "crash") shake = 16;
+      if (type === "crash" || type === "drop") shake = 16;
       if (type === "node") rings.push({ x: ex, y: ey, radius: 240, left: 0.4, color: MINT });
       if (type === "won") {
         rings.push({ x: ex, y: ey, radius: 420, left: 0.4, color: MINT });
@@ -110,21 +110,27 @@ export function createField(canvas) {
     links = links.filter((link) => link.left > 0);
   }
 
-  function draw(run, passed, { stick, hud, isTitle, view, hearts }) {
+  function draw(run, passed, { stick, hud, isTitle, view, hearts, aim }) {
     const { ratio, width, height, zoom } = fit(view);
+    if (run !== shown) [shown, sparks, rings, links, shake, warning] = [run, [], [], [], 0, 0]; // nothing is left from the run before
     const viewWidth = width / zoom, viewHeight = height / zoom;
     take(run);
     shake = Math.max(0, shake - passed * 30);
     const tremor = calm.matches ? 0 : shake;
-    const left = run.x - viewWidth / 2 - Math.sin(run.time * 90) * tremor;
-    // on the title screen the robot stands above the name
-    const top = run.y - viewHeight * (isTitle ? 0.24 : 0.5) - Math.cos(run.time * 70) * tremor;
+    // on the title screen the robot stands above the name, or beside it when there is no room above
+    const isBeside = isTitle && !run.finale && height <= 500 && width > height;
+    const left = run.x - viewWidth * (isBeside ? 0.06 : 0.5) - Math.sin(run.time * 90) * tremor;
+    const top = run.y - viewHeight * (isBeside ? 0.55 : isTitle ? 0.24 : 0.5) - Math.cos(run.time * 70) * tremor;
 
     x.setTransform(ratio * zoom, 0, 0, ratio * zoom, -left * ratio * zoom, -top * ratio * zoom);
     drawFloor(x, run.finale ? "production" : run.plan?.stage.theme ?? "endless", left, top, viewWidth, viewHeight);
     if (run.finale) drawCured(x, run, left, top, viewWidth, viewHeight);
     if (run.plan) drawUnder(x, run, left, top, viewWidth, viewHeight);
+    for (const hole of run.holes) {
+      if (Math.abs(hole.x - left - viewWidth / 2) < viewWidth / 2 + BOMB.radius && Math.abs(hole.y - top - viewHeight / 2) < viewHeight / 2 + BOMB.radius) drawHole(x, hole);
+    }
     for (const zone of run.zones) drawZone(x, zone);
+    for (const drop of run.drops) drawTarget(x, drop.x, drop.y, 1);
     for (const cell of run.cells) drawCell(x, cell, run.time);
     for (const chest of run.chests) drawChest(x, chest, run.time);
     for (const [a, b] of chains(run)) drawChain(x, a, b);
@@ -138,6 +144,11 @@ export function createField(canvas) {
     drawRobot(x, run, look);
     if (run.supers.firewall && run.untilFirewall <= 0) drawBubble(x, run);
     for (const bullet of run.bullets) drawBullet(x, bullet);
+    for (const drop of run.drops) drawBomb(x, drop.x, drop.y - (drop.left / BOMB.fuse) * 300);
+    if (aim) {
+      drawTarget(x, run.x + aim[0], run.y + aim[1], 0.35);
+      drawBomb(x, run.x + aim[0], run.y + aim[1]);
+    }
     if (run.plan) drawOver(x, run, left, top, viewWidth, viewHeight);
     drawLinks(passed);
     drawRings(passed);
@@ -157,12 +168,17 @@ export function createField(canvas) {
         x.textAlign = "center";
         x.font = `700 22px ${FONT}`;
         x.fillStyle = YELLOW;
-        x.fillText(warningText, width / 2, 130);
+        x.fillText(warningText, width / 2, Math.min(130, height * 0.27));
       }
     }
     if (stick) drawStick(x, stick);
   }
-  return { draw, wear(skin) { look = skin; } };
+  /** How much of the field is in sight, from the robot to each edge, and how big it is on the screen. */
+  function reach() {
+    const { width, height, zoom } = fit();
+    return { zoom, x: width / zoom / 2, y: height / zoom / 2 };
+  }
+  return { draw, reach, wear(skin) { look = skin; } };
 }
 
 function drawCell(x, cell, time) {
@@ -184,6 +200,68 @@ function drawShot(x, shot) {
   box(x, -16, -2, 14, 4, 2, "#ffe48a88");
   box(x, -6, -4.5, 13, 9, 4, "#ffe48a", INK);
   x.restore();
+}
+
+/** Where the bomb will fall. */
+function drawTarget(x, cx, cy, strength) {
+  x.save();
+  x.globalAlpha = strength;
+  dot(x, cx, cy, BOMB.radius, "#ffd84d38");
+  x.globalAlpha = Math.max(strength, 0.85);
+  x.lineWidth = 3;
+  x.strokeStyle = YELLOW;
+  x.setLineDash([14, 9]);
+  x.beginPath();
+  x.arc(cx, cy, BOMB.radius, 0, 7);
+  x.stroke();
+  x.setLineDash([]);
+  x.beginPath();
+  for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
+    x.moveTo(cx + dx * 5, cy + dy * 5);
+    x.lineTo(cx + dx * 15, cy + dy * 15);
+  }
+  x.stroke();
+  x.restore();
+}
+
+function drawBomb(x, cx, cy) {
+  line(x, [[cx + 8, cy - 12], [cx + 15, cy - 21]], INK, 6);
+  line(x, [[cx + 8, cy - 12], [cx + 15, cy - 21]], "#fff", 2.5);
+  dot(x, cx + 16, cy - 22, 5, YELLOW);
+  dot(x, cx, cy, 17, INK);
+  dot(x, cx, cy, 14, "#4a3a44");
+  dot(x, cx - 5, cy - 5, 4, "#ffffffb0");
+}
+
+/** What a bomb leaves on the floor for the rest of the run: a piece of the table that isn't there any more. */
+function drawHole(x, { x: cx, y: cy }) {
+  const odd = (i) => { const n = Math.sin(cx * 0.37 + cy * 0.71 + i * 12.9) * 43758.5; return n - Math.floor(n); };
+  const edge = (size, shift) => Array.from({ length: 15 }, (_, i) => {
+    const angle = (i / 14) * Math.PI * 2, far = size * (0.8 + odd((i % 14) + shift) * 0.3);
+    return [cx + Math.cos(angle) * far, cy + Math.sin(angle) * far * 0.86];
+  });
+  dot(x, cx, cy, BOMB.radius * 0.94, "#00000026");
+  for (let i = 0; i < 7; i++) {
+    const angle = ((i + odd(i + 40)) / 7) * Math.PI * 2, near = BOMB.radius * 0.55, far = BOMB.radius * (0.8 + odd(i + 50) * 0.2), bend = angle + 0.16;
+    line(x, [[angle, near], [bend, (near + far) / 2], [angle, far]].map(([turn, away]) => [cx + Math.cos(turn) * away, cy + Math.sin(turn) * away * 0.86]), "#04181bb0", 3);
+  }
+  for (const [size, shift, color] of [[84, 0, "#071d21"], [66, 0, "#030d0f"]]) {
+    x.beginPath();
+    for (const [px, py] of edge(size, shift)) x.lineTo(px, py);
+    x.closePath();
+    x.fillStyle = color;
+    x.fill();
+    if (size > 80) {
+      x.lineWidth = 2;
+      x.strokeStyle = "#ffffff30";
+      x.stroke();
+    }
+  }
+  x.fillStyle = "#ffffff30";
+  x.font = "500 13px monospace";
+  x.textAlign = "center";
+  x.textBaseline = "middle";
+  x.fillText("0 rows", cx, cy);
 }
 
 /** Fills up until the moment it explodes. */
@@ -626,8 +704,8 @@ function drawHud(x, run, width, height) {
 
 function drawStick(x, stick) {
   x.globalAlpha = 0.35;
-  dot(x, stick.x, stick.y, 44, "#fff");
+  dot(x, stick.x, stick.y, 56, "#fff");
   x.globalAlpha = 0.8;
-  dot(x, stick.x + stick.dx * 30, stick.y + stick.dy * 30, 20, "#fff");
+  dot(x, stick.x + stick.dx * 34, stick.y + stick.dy * 34, 26, "#fff");
   x.globalAlpha = 1;
 }

@@ -1,0 +1,213 @@
+/* A phone on its side: little height and plenty of width, so what is stacked in play.css goes side by side here. */
+#panel { gap: 8px; padding: 10px 16px; }
+#panel h2 { font-size: 22px; }
+#panel p { max-width: 70ch; font-size: 15px; line-height: 1.3; }
+.row { gap: 8px; }
+.row button { min-height: 42px; padding: 0 18px; border-radius: 10px; }
+.row .main { padding: 0 24px; font-size: 17px; }
+.row.small button, #sending button { min-height: 38px; padding: 0 12px; font-size: 14px; }
+
+/* two columns; everywhere else these boxes are as if they weren't there */
+.sides { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 20px; width: min(860px, 100%); }
+.sides > div { display: grid; justify-items: center; gap: 8px; }
+
+/* while playing */
+#hud > p { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 9px; width: 330px; }
+#score { font-size: 24px; }
+#clock { font-size: 14px; }
+#goal { flex: none; width: 190px; margin: 4px 70px 0; }
+#boss { top: 44px; width: min(360px, 48%); gap: 2px; font-size: 14px; line-height: 1.2; }
+#boss i { height: 10px; }
+#say { top: 62px; width: 50%; }
+.facing #say { top: 78px; }
+#say b { font-size: 17px; }
+#say span { font-size: 14px; line-height: 1.25; }
+#build { bottom: 14px; gap: 4px; }
+#build li { display: grid; grid-template-columns: auto; min-width: 36px; padding: 4px 5px; gap: 3px; border-radius: 8px; }
+#build span, #supers span { display: none; }
+#build svg, #supers svg { grid-row: auto; width: 18px; height: 18px; }
+#build .pips { justify-self: center; gap: 1px; }
+#build .pips i { width: 3px; height: 6px; border-radius: 1px; }
+#supers { bottom: 56px; flex-wrap: nowrap; gap: 4px; }
+#supers li { grid-template-columns: auto; justify-items: center; align-content: center; gap: 3px; min-width: 30px; padding: 4px 5px; border-radius: 8px; }
+#supers .pips i { width: 5px; height: 5px; }
+#notice { bottom: 60px; }
+#bomb { bottom: 68px; }
+
+/* the title */
+#panel[data-state=title] { gap: 9px; }
+#panel h1 { font-size: 46px; }
+.menu { margin-top: 0; gap: 8px; }
+.menu > button, .menu > div { min-height: 42px; }
+.menu > button { padding: 0 14px; }
+
+/* the three cards, one beside the other */
+.cards { grid-template-columns: repeat(3, minmax(0, 1fr)); width: min(840px, 100%); }
+.cards button { grid-template-columns: auto minmax(0, 1fr); align-content: start; gap: 4px 10px; padding: 12px 14px; line-height: 1.25; }
+.cards svg { width: 28px; height: 28px; }
+.cards button > span { grid-column: 1 / -1; }
+.cards small { font-size: 14px; }
+.cards .now { font-size: 13px; }
+
+/* pause and the end of a run */
+.choices { display: flex; justify-content: center; gap: 8px; }
+.choices .row { flex-wrap: nowrap; min-width: 0; }
+.choices .row button { min-height: 40px; padding: 0 13px; font-size: 14px; line-height: 1.1; }
+:is([data-state=over], [data-state=cleared]) .sides .row { flex-wrap: nowrap; }
+:is([data-state=over], [data-state=cleared]) .sides .row button { padding: 0 13px; font-size: 15px; line-height: 1.1; }
+#panel[data-state=paused] { align-content: start; }
+#panel[data-state=paused] h2 { display: grid; align-items: center; min-height: 44px; }
+.levels { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px; width: min(860px, 100%); padding: 0; background: none; }
+.levels li, .levels .combo { grid-template-columns: 18px minmax(0, 1fr) auto; gap: 2px 8px; min-height: 31px; padding: 3px 9px; border-radius: 8px; background: #0007; font-size: 13px; line-height: 1.1; }
+.levels li + li { border: 0; }
+.levels svg { grid-row: 1 / 3; width: 18px; height: 18px; }
+.levels b { align-self: center; }
+.levels li:not(:has(.pips)) b { grid-row: 1 / 3; }
+.levels .pips { grid-column: 2; grid-row: 2; }
+.levels .pips i { width: 7px; height: 5px; }
+.levels em { grid-column: 3; grid-row: 1 / 3; max-width: 88px; font-size: 12px; text-align: right; }
+.levels small { display: none; }
+[data-state=over] .levels { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+[data-state=over] .levels li { padding: 3px 5px; gap: 2px 5px; font-size: 10.5px; }
+[data-state=over] .levels em { display: none; }
+[data-state=over] #profile { display: none; }
+#panel .big { font-size: 48px; }
+#sending { gap: 4px; }
+#sending small { font-size: 13px; line-height: 1.25; }
+
+/* the buttons of the corner make room for a column that starts at the top */
+:is([data-state=over], [data-state=scores], [data-state=cleared]) #tools { flex-direction: column; }
+#panel:is([data-state=over], [data-state=scores], [data-state=cleared]) { padding-right: 64px; }
+
+/* the challenge of the day */
+#panel h2.twist { font-size: 26px; }
+h2.twist svg { width: 30px; height: 30px; }
+
+/* the scores: the table on one side, everything else on the other */
+#panel[data-state=scores] { grid-template-columns: minmax(220px, 4fr) minmax(0, 7fr); grid-template-rows: repeat(9, auto) 1fr; gap: 0 14px; }
+#panel[data-state=scores] > :not(table) { grid-column: 1; margin-bottom: 7px; }
+#panel[data-state=scores] > table { grid-column: 2; grid-row: 1 / 11; align-self: start; width: 100%; }
+#panel[data-state=scores] > .back { margin: 0; }
+#panel[data-state=scores] h2 { display: grid; align-items: center; min-height: 44px; padding-left: 92px; }
+#panel[data-state=scores] .row.small { flex-wrap: nowrap; gap: 6px; }
+#panel[data-state=scores] .row.small button { min-height: 34px; padding: 0 8px; font-size: 13px; line-height: 1.1; }
+#panel[data-state=scores] h3 { font-size: 16px; }
+#panel[data-state=scores] h3 svg { width: 18px; height: 18px; }
+#panel[data-state=scores] p { font-size: 13px; line-height: 1.25; }
+#panel[data-state=scores] .tabs { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+#panel[data-state=scores] .tabs button { min-height: 36px; padding: 0 6px; font-size: 14px; }
+th, td { padding: 3px 6px; font-size: 14px; line-height: 1.45; }
+th { font-size: 12px; }
+td.score { font-size: 15px; }
+th:first-child, td:first-child { padding-left: 12px; }
+th:last-child, td:last-child { padding-right: 12px; }
+.remove { min-height: 22px; }
+
+/* the guide: the scene in a corner of its text */
+#panel[data-state=guide] > h2, #panel[data-state=guide] > p { display: none; }
+#panel[data-state=guide] .tabs { width: calc(100% - 190px); min-height: 44px; align-items: center; gap: 4px; }
+#panel[data-state=guide] .tabs button { min-height: 34px; padding: 0 9px; font-size: 13px; }
+.guide { grid-template-columns: minmax(0, 5fr) minmax(0, 9fr); gap: 10px; width: min(900px, 100%); }
+.entries { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.entries button { flex-direction: column; justify-content: center; gap: 1px; min-height: 62px; padding: 4px 2px; font-size: 12px; line-height: 1.1; text-align: center; }
+.entries canvas { width: 32px; height: 32px; }
+.guide #demo { float: right; width: 52%; margin: 0 0 6px 12px; border-bottom-left-radius: 14px; }
+.about { display: block; padding: 9px 12px; }
+.about h3 { font-size: 18px; }
+#panel .about p { margin-top: 5px; font-size: 14px; line-height: 1.28; }
+.about .steps { justify-content: flex-start; margin-top: 6px; gap: 4px; }
+.about .steps button { min-width: 34px; min-height: 34px; padding: 0; }
+.about .facts { gap: 0 16px; }
+
+/* the map: the path on one side, the stage on the other */
+#panel[data-state=map] { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); grid-template-rows: auto minmax(min-content, 1fr) auto auto; align-content: stretch; gap: 6px 10px; padding: 10px 12px 5px; }
+#panel[data-state=map] h2 { display: none; }
+.worlds { grid-column: 1 / -1; width: calc(100% - 200px); gap: 4px; }
+.worlds button { min-height: 44px; grid-template-columns: auto minmax(0, 1fr); justify-items: start; gap: 0 7px; padding: 3px 8px; border-radius: 10px; text-align: left; }
+.worlds b { grid-row: 1 / 3; font-size: 20px; }
+.worlds span { display: block; font-size: 12px; line-height: 1.05; }
+.worlds small { font-size: 12px; }
+.map { grid-column: 1; grid-row: 2; width: 100%; height: auto; min-height: 150px; border-radius: 12px; }
+#panel .story { grid-column: 1; grid-row: 3; font-size: 13px; line-height: 1.2; }
+.node, .node.boss { width: 38px; height: 38px; font-size: 16px; box-shadow: 0 3px 0 var(--ink); }
+.node svg { width: 18px; height: 18px; }
+.node i { margin-top: 4px; }
+.node .star { width: 12px; height: 12px; }
+.about-stage { align-content: start; grid-column: 2; grid-row: 2 / 4; grid-template: "head go" auto "more earned" auto / minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 8px 12px; width: 100%; padding: 10px 12px; border-radius: 12px; }
+.about-stage > div { gap: 4px; }
+.about-stage h3 { font-size: 19px; }
+#panel .about-stage p { font-size: 13px; line-height: 1.25; }
+#panel .about-stage .goal { font-size: 14px; }
+.about-stage .main { min-height: 44px; font-size: 18px; }
+.faces { gap: 3px; }
+.faces canvas { width: 28px; height: 28px; }
+.stars { gap: 4px; font-size: 13px; }
+.stars li { gap: 6px; line-height: 1.15; }
+.stars .star { width: 18px; height: 18px; }
+.extras { grid-column: 1 / -1; grid-row: 4; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 12px; }
+.skins { gap: 4px; }
+.skins button { width: 38px; height: 42px; border-radius: 9px; }
+.skins canvas { width: 32px; height: 36px; }
+.skins small { bottom: 2px; font-size: 12px; }
+.skins small svg { width: 11px; height: 11px; }
+.extras .tabs button { min-height: 40px; padding: 0 10px; font-size: 13px; }
+
+/* after a stage, and the prizes */
+.prize .star { width: 64px; height: 64px; }
+.sides .stars { gap: 7px; font-size: 15px; }
+.gift { padding: 3px 14px; }
+.gift canvas { width: 34px; height: 38px; }
+.won { grid-template-columns: 1fr 1fr; align-items: center; width: min(840px, 100%); }
+#panel[data-state=ending] h2 { font-size: 30px; }
+dd { font-size: 22px; }
+
+@media (max-width: 799px) {
+  .worlds span { display: none; }
+  .worlds button { grid-template-columns: auto auto; align-items: center; justify-content: center; }
+  .worlds small { grid-row: 1 / 3; }
+  #panel[data-state=scores] .row.small button { padding: 0 6px; font-size: 12px; }
+  :is([data-state=over], [data-state=cleared]) .sides .row button { padding: 0 9px; font-size: 14px; }
+  [data-state=over] .levels { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  [data-state=over] .levels li { gap: 2px 4px; padding: 3px 4px; font-size: 10px; }
+  [data-state=over] .levels svg { width: 14px; height: 14px; }
+  [data-state=over] .levels li, [data-state=over] .levels .combo { grid-template-columns: 14px minmax(0, 1fr); }
+  .sides { gap: 12px; }
+  .guide #demo { width: 46%; }
+  .about .steps { gap: 3px; }
+  .about .steps button { min-width: 29px; }
+  .choices .row button { padding: 0 9px; font-size: 13px; }
+  .won p { font-size: 14px !important; }
+}
+@media (max-height: 370px) {
+  #panel .story, .extras > p:last-child:not(:first-child) { display: none; }
+  .won #demo { max-height: 170px; }
+  #panel[data-state=paused] { gap: 5px; padding-block: 5px; }
+  #panel[data-state=paused] h2 { min-height: 46px; }
+  .choices .row button { min-height: 34px; }
+  .levels { gap: 3px; }
+  .levels li, .levels .combo { min-height: 28px; padding-block: 1px; }
+  .levels em { max-width: 104px; font-size: 11px; line-height: 1.05; }
+  #panel .big { font-size: 38px; }
+  #panel[data-state=guide] { gap: 6px; padding-bottom: 6px; }
+  #panel[data-state=guide] .tabs button { min-height: 30px; }
+  .entries button { min-height: 58px; }
+  .entries canvas { width: 28px; height: 28px; }
+  #panel .about p { margin-top: 3px; font-size: 13px; }
+  #panel[data-state=scores] > :not(table) { margin-bottom: 3px; }
+  #panel[data-state=scores] .tabs { gap: 4px; }
+  #panel[data-state=scores] .tabs button { min-height: 30px; }
+  #panel[data-state=scores] p { font-size: 12px; }
+  #panel[data-state=scores] .row .main { min-height: 36px; }
+  #panel[data-state=scores] .row.small button { min-height: 30px; }
+  th, td { padding-block: 2.5px; }
+  #panel .about-stage p { font-size: 12.5px; }
+  .about-stage { gap: 5px 12px; padding: 8px 12px; }
+  .about-stage .main { min-height: 36px; }
+  .about-stage h3 { font-size: 17px; }
+  .stars { gap: 2px; font-size: 12.5px; }
+  .skins button { height: 40px; }
+  #panel[data-state=map] { gap: 5px 10px; padding-bottom: 4px; }
+  .map { min-height: 140px; }
+  .extras .tabs button { min-height: 34px; }
+  .prize .star { width: 52px; height: 52px; }
+}

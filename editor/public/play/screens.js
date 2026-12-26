@@ -1,6 +1,6 @@
 // The panels over the field, written as HTML. Only the names of the ranking come from other people.
 import { ENTRIES, maxOf } from "./guide.js";
-import { BOSSES, COMBOS, HEARTS, KINDS, SUPERS, TWISTS, UPGRADES } from "./rules.js";
+import { BOMB, BOSSES, COMBOS, HEARTS, KINDS, SUPERS, TWISTS, UPGRADES } from "./rules.js";
 import { mine } from "./ranking.js";
 import { TEXTS, language, t } from "./texts.js";
 
@@ -23,6 +23,7 @@ const ICONS = {
   truncate: "M4 6h16M4 11h6M14 11h6M4 16h3M17 16h3M12 9v11M9 17l3 3 3-3",
   move: "M12 3v18M3 12h18M12 3 9 6M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3",
   cells: "M5 5h14v14H5zM8.5 12l2.5 2.5 4.5-5",
+  bomb: "M10 8a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M6.8 14.5a3.2 3.2 0 0 1 3.2-3.2M14 9c1-3 2.5-4 4.5-3.5M20.5 2v1M22.5 6h-1M22 3l-.6.6",
   chest: "M4 11h16v8H4zM4 11V9a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2M12 10v4",
   scores: "M8 4h8v6a4 4 0 0 1-8 0zM8 6H4c0 4 2 5 4 5M16 6h4c0 4-2 5-4 5M12 14v5M8 20h8",
   daily: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4",
@@ -63,7 +64,7 @@ export const supers = (run) => Object.entries(SUPERS).filter(([id]) => run.super
 const superLevels = (run) => Object.entries(SUPERS).filter(([id]) => run.supers[id]).map(([id, { name, max }]) =>
   `<li class="super">${icon(id)}<b>${name}</b>${pips(run.supers[id], max)}<em>${value(id, run.supers[id])}</em></li>`).join("");
 
-const levels = (run) => `<ul class="levels">${owned(run).map((id) => `<li class="combo">${icon(id)}<b>${COMBOS[id].name}</b><small>${t.combos[id]}</small></li>`).join("")}${superLevels(run)}${Object.entries(UPGRADES).map(([id, { name, max }]) =>
+const levels = (run) => `<ul class="levels">${run.bomb ? `<li class="combo">${icon("bomb")}<b>${BOMB.name}</b><small>${t.bomb.every(BOMB.wait)}</small></li>` : ""}${owned(run).map((id) => `<li class="combo">${icon(id)}<b>${COMBOS[id].name}</b><small>${t.combos[id]}</small></li>`).join("")}${superLevels(run)}${Object.entries(UPGRADES).map(([id, { name, max }]) =>
   `<li>${icon(id)}<b>${name}</b>${pips(run.upgrades[id], max)}<em>${value(id, run.upgrades[id])}${atMax(id, run.upgrades[id])}</em></li>`).join("")}</ul>`;
 
 const sounds = ({ music, effects }) => `<button type="button" data-sound="music" aria-pressed="${music}">${t.music(music)}</button>
@@ -81,6 +82,7 @@ export const title = (best, campaign, twist) => `<h1>Data Keeper</h1>
   <p>${t.slogan}</p>
   <div class="row"><button type="button" class="main" data-do="map">${t.campaign.title}<small>${campaign}</small></button><button type="button" data-do="play">${t.campaign.endless}</button></div>
   <p>${t.help}</p>
+  <p class="sideways">${t.sideways}</p>
   ${best ? `<p><b>${t.yourBest(best)}</b></p>` : ""}
   <div class="menu"><button type="button" data-do="daily"${twist ? "" : " hidden"}>${icon("daily")}<span>${t.daily}<small>${twist ? t.twists[twist][0] : ""}</small></span></button><button type="button" data-do="scores">${icon("scores")}${t.scores}</button><button type="button" data-do="guide">${icon("guide")}${t.guide}</button>
   <div role="group" aria-label="${t.language}">${Object.keys(TEXTS).map((one) =>
@@ -177,12 +179,19 @@ const hints = (run, id) => Object.entries(COMBOS).filter(([combo, { of }]) => of
 const card = (i, id, name, text, now, look = "") => `<button type="button" class="${look}" data-pick="${i}"><kbd>${i + 1}</kbd>${icon(id)}
   <span><b>${name}</b><small>${text}</small><span class="now">${now}</span></span></button>`;
 
-export const paused = (run, wanted) => `<h2>${t.paused}</h2>
-  <div class="row"><button type="button" class="main" data-do="continue">${t.resume}</button><button type="button" data-do="play">${t.restart}</button><button type="button" data-do="guide">${t.guide}</button><button type="button" data-do="${run.plan ? "map" : "title"}">${run.plan ? t.campaign.map : t.menu}</button></div>
-  <div class="row">${sounds(wanted)}</div>${levels(run)}`;
+/** What the player wins with the fourth boss. */
+export const gift = (isTouch) => `<p class="tip"><b>${t.bomb.won}</b></p><h2 class="twist">${icon("bomb")}${BOMB.name}</h2>
+  <div class="won"><canvas id="demo" aria-hidden="true"></canvas>
+  <div><p>${t.bomb.text(BOMB.wait)}</p><p><b>${isTouch ? t.bomb.touch : t.bomb.mouse}</b></p>
+  <div class="row"><button type="button" class="main" data-do="take">${t.bomb.take}</button></div></div></div>`;
 
-export const over = (run, best, isRecord) => `<h2>${isRecord ? t.record : t.over}</h2>
+export const paused = (run, wanted) => `<h2>${t.paused}</h2>
+  <div class="choices"><div class="row"><button type="button" class="main" data-do="continue">${t.resume}</button><button type="button" data-do="play">${t.restart}</button><button type="button" data-do="guide">${t.guide}</button><button type="button" data-do="${run.plan ? "map" : "title"}">${run.plan ? t.campaign.map : t.menu}</button></div>
+  <div class="row">${sounds(wanted)}</div></div>${levels(run)}`;
+
+export const over = (run, best, isRecord) => `<div class="sides"><div><h2>${isRecord ? t.record : t.over}</h2>
   <p class="big">${run.score}</p>
   <p>${t.summary(run.level, run.cleaned, clock(run.time))}${isRecord ? "" : ` ${t.bestIs(best)}`}</p>
   <div id="sending" role="status"></div>
-  <div class="row"><button type="button" class="main" data-do="play">${t.again}</button><button type="button" data-do="scores">${t.scores}</button><button type="button" data-do="title">${t.menu}</button></div>${levels(run)}`;
+  <div class="row"><button type="button" class="main" data-do="play">${t.again}</button><button type="button" data-do="scores">${t.scores}</button><button type="button" data-do="title">${t.menu}</button></div></div>
+  <div>${levels(run)}</div></div>`;

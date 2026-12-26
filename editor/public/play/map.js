@@ -123,12 +123,12 @@ function along(part, width, height) {
 export function cleared(run, result) {
   const { stage, isHard } = run.plan, { campaign } = t;
   const isLast = stage.id === STAGES.at(-1).id;
-  return `<p class="tip">${campaign.stage(stage.id)}: ${campaign.stages[stage.id][0]}</p><h2>${campaign.passed}</h2>
+  return `<div class="sides"><div><p class="tip">${campaign.stage(stage.id)}: ${campaign.stages[stage.id][0]}</p><h2>${campaign.passed}</h2>
   <div class="prize">${result.stars.map((on) => star(on, on)).join("")}</div>
-  ${list(stage, isHard, result.stars)}
+  </div><div>${list(stage, isHard, result.stars)}
   <p>${t.summary(run.level, run.cleaned, clock(run.time))}${result.isRecord ? ` <b class="tip">${campaign.newBest}</b>` : ""}</p>
   ${result.skins.map(({ id }) => `<p class="gift"><canvas width="96" height="108" data-robot="${id}"></canvas><b>${campaign.newSkin(campaign.skins[id])}</b></p>`).join("")}
-  <div class="row"><button type="button" class="main" data-do="${isLast ? (isHard ? "map" : "ending") : "next"}">${isLast ? (isHard ? campaign.map : campaign.seeEnd) : campaign.next}</button><button type="button" data-do="retry">${t.again}</button>${isLast && isHard ? "" : `<button type="button" data-do="map">${campaign.map}</button>`}</div>`;
+  <div class="row"><button type="button" class="main" data-do="${isLast ? (isHard ? "map" : "ending") : "next"}">${isLast ? (isHard ? campaign.map : campaign.seeEnd) : campaign.next}</button><button type="button" data-do="retry">${t.again}</button>${isLast && isHard ? "" : `<button type="button" data-do="map">${campaign.map}</button>`}</div></div></div>`;
 }
 
 export function failed(run) {

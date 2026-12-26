@@ -139,6 +139,12 @@ export function createBand(context, music, effects) {
     star: (at) => tune(at, [84, 91], 0.06, { shape: "triangle", length: 0.25, volume: 0.24 }),
     swap: (at) => tune(at, [83, 88], 0.07, { length: 0.06, volume: 0.07 }),
     blocked: (at) => tone(effects, at, { from: 1900, to: 1500, length: 0.04, volume: 0.04 }),
+    thrownbomb: (at) => tone(effects, at, { shape: "sine", from: 1300, to: 260, length: 0.5, volume: 0.16 }),
+    drop(at) {
+      noise(effects, at, { kind: "lowpass", pitch: 600, length: 0.8, volume: 0.8 });
+      tone(effects, at, { shape: "sine", from: 150, to: 32, length: 0.7, volume: 0.45 });
+    },
+    loaded: (at) => tune(at, [76, 83], 0.09, { shape: "triangle", length: 0.18, volume: 0.24 }),
     explosion: (at) => noise(effects, at, { kind: "lowpass", pitch: 900, length: 0.3, volume: 0.4 }),
     link: (at) => tone(effects, at, { shape: "triangle", from: 1200, to: 1700, length: 0.05, volume: 0.05 }),
     burst: (at) => noise(effects, at, { kind: "lowpass", pitch: 1100, length: 0.14, volume: 0.14 }),
