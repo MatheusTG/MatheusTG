@@ -622,7 +622,7 @@ function moveThief(run, enemy) {
   enemy.loot++;
 }
 
-/** Waits in disguise, then jumps on the robot again and again. */
+/** Waits in disguise, then jumps on the robot until it touches it, and breaks. */
 function moveMimic(run, enemy) {
   if (!enemy.awake) {
     if (length(run.x - enemy.x, run.y - enemy.y) < 95) wake(run, enemy);
@@ -690,6 +690,10 @@ function moveEnemies(run) {
       enemy.x = run.x + cos(angle) * 455;
       enemy.y = run.y + sin(angle) * 455;
     } else if (distance < enemy.r + 11 && enemy.kind !== "thief" && !isHidden(enemy)) {
+      if (enemy.kind === "mimic") {
+        enemy.dead = true; // without points: it wasn't cleaned
+        run.events.push({ type: "mimic", x: enemy.x, y: enemy.y });
+      }
       hurt(run);
       if (run.over) return;
     }

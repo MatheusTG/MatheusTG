@@ -91,7 +91,7 @@ const en = {
     code: ["Broken Encoding", "The «é» that turns into «Ã©» when a text is read the wrong way. Each hit that doesn't clean it makes it disappear and come back somewhere else near you.", "After each jump, it takes half a second to start walking."],
     leak: ["Memory Leak", "A program that asks for memory and never gives it back. It arrives small and grows for ten seconds: bigger, slower, tougher and worth more.", "Clean it early, or let it grow for more points."],
     thief: ["Scraper", "The robot that copies other people's data without asking. It doesn't attack: it swallows up to five of your clean cells and runs away.", "Clean it before it escapes and it gives back twice what it took."],
-    mimic: ["Wrong Type", "The text «twelve» in a column of numbers: it looks right until someone uses it. It pretends to be a clean cell and jumps on you when you get close.", "The disguise blinks red now and then, and FETCH doesn't pull it."],
+    mimic: ["Wrong Type", "The text «twelve» in a column of numbers: it looks right until someone uses it. It pretends to be a clean cell and jumps on you when you get close. It breaks when it hits you, but gives no points.", "The disguise blinks red now and then, and FETCH doesn't pull it."],
     zero: ["Zero-Day", "The flaw that nobody knew about, so there is no defense ready. Very rare, it crosses the field in zigzag, leaves sparks that hurt and disappears.", "Clean it before it leaves and it drops a chest with a super bonus."],
   },
   bosses: {
@@ -236,7 +236,7 @@ const pt = {
     code: ["Encoding Quebrado", "O «é» que vira «Ã©» quando o texto é lido do jeito errado. Cada tiro que não o limpa faz com que suma e reapareça em outro lugar perto de você.", "Depois de cada salto, ele leva meio segundo para voltar a andar."],
     leak: ["Vazamento de Memória", "Um programa que pede memória e nunca devolve. Chega pequeno e cresce por dez segundos: maior, mais lento, mais resistente e mais valioso.", "Limpe cedo, ou deixe crescer para ganhar mais pontos."],
     thief: ["Scraper", "O robô que copia os dados dos outros sem pedir. Não ataca: engole até cinco das suas células limpas e foge.", "Limpe-o antes da fuga e ele devolve o dobro do que levou."],
-    mimic: ["Tipo Errado", "O texto «doze» na coluna de números: parece certo, até alguém usar. Finge ser uma célula limpa e salta em você quando chega perto.", "O disfarce pisca em vermelho de vez em quando, e o FETCH não o puxa."],
+    mimic: ["Tipo Errado", "O texto «doze» na coluna de números: parece certo, até alguém usar. Finge ser uma célula limpa e salta em você quando chega perto. Ao acertar você, ele se desfaz, sem dar pontos.", "O disfarce pisca em vermelho de vez em quando, e o FETCH não o puxa."],
     zero: ["Zero-Day", "A falha que ninguém conhecia, e por isso não há defesa pronta. Raríssimo, atravessa o campo em zigue-zague, deixa faíscas que machucam e some.", "Limpe-o antes que vá embora e ele deixa um baú de super bônus."],
   },
   bosses: {
