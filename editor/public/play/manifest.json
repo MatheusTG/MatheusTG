@@ -1,0 +1,34 @@
+{
+  "id": "/play.html",
+  "name": "Data Keeper",
+  "short_name": "Data Keeper",
+  "description": "Clean the dirty data and survive as long as you can.",
+  "lang": "en",
+  "start_url": "/play.html",
+  "scope": "/play",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#123f45",
+  "theme_color": "#123f45",
+  "categories": [
+    "games"
+  ],
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

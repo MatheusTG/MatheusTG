@@ -35,6 +35,7 @@ const ICONS = {
   friday: "M12 3c1 5 6 6 6 12a6 6 0 0 1-12 0c0-3 2-4 2-6 2 1 3 2 3 4 2-3 1-7 1-10z",
   double: "M4 8h11v12H4zM9 8V4h11v12h-5",
   queue: "M4 5h16v4H4zM4 11h16v4H4zM4 17h16v4H4z",
+  install: "M12 3v12M7 10l5 5 5-5M4 20h16",
   guide: "M12 6c-2-2-5-2-8-2v14c3 0 6 0 8 2 2-2 5-2 8-2V4c-3 0-6 0-8 2zM12 6v14",
   heal: "M12 20C2 13 4 5 9 5c2 0 3 2 3 2s1-2 3-2c5 0 7 8-3 15z",
 };
@@ -79,15 +80,16 @@ export const challenge = (twist, left) => `${back()}<p class="tip"><b>${t.daily}
 const countdown = (left) => t.nextDaily(Math.floor(left / 3600), Math.floor((left % 3600) / 60));
 
 /** `campaign` is how far the player is in it, and `twist` the rule of today, or nothing where there is no ranking. */
-export const title = (best, campaign, twist) => `<h1>Data Keeper</h1>
+export const title = (best, campaign, twist, canInstall) => `<h1>Data Keeper</h1>
   <p>${t.slogan}</p>
   <div class="row"><button type="button" class="main" data-do="map">${t.campaign.title}<small>${campaign}</small></button><button type="button" data-do="play">${t.campaign.endless}</button></div>
   <p>${t.help}</p>
   <p class="sideways">${t.sideways}</p>
   ${best ? `<p><b>${t.yourBest(best)}</b></p>` : ""}
-  <div class="menu"><button type="button" data-do="daily"${twist ? "" : " hidden"}>${icon("daily")}<span>${t.daily}<small>${twist ? t.twists[twist][0] : ""}</small></span></button><button type="button" data-do="scores">${icon("scores")}${t.scores}</button><button type="button" data-do="guide">${icon("guide")}${t.guide}</button>
+  <div class="menu"><button type="button" data-do="daily"${twist ? "" : " hidden"}>${icon("daily")}<span>${t.daily}<small>${twist ? t.twists[twist][0] : ""}</small></span></button><button type="button" data-do="scores">${icon("scores")}${t.scores}</button><button type="button" data-do="guide">${icon("guide")}${t.guide}</button><button type="button" data-do="install"${canInstall ? "" : " hidden"}>${icon("install")}${t.install}</button>
   <div role="group" aria-label="${t.language}">${Object.keys(TEXTS).map((one) =>
-    `<button type="button" data-language="${one}" lang="${one}" aria-label="${{ en: "English", pt: "Português" }[one]}" aria-pressed="${one === language}">${one.toUpperCase()}</button>`).join("")}</div></div>`;
+    `<button type="button" data-language="${one}" lang="${one}" aria-label="${{ en: "English", pt: "Português" }[one]}" aria-pressed="${one === language}">${one.toUpperCase()}</button>`).join("")}</div></div>
+  <p class="credit">${t.credit}</p>`;
 
 const back = () => `<button type="button" class="back" data-do="back">${t.back}</button>`;
 

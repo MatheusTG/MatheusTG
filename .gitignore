@@ -1,0 +1,3 @@
+# keys that sign the Android app: whoever has them can publish in its place
+*.jks
+*.keystore
