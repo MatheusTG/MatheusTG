@@ -9,6 +9,7 @@ import * as scores from "./scores.js";
 import * as screens from "./screens.js";
 import { createAim } from "./aim.js";
 import { createControls } from "./controls.js";
+import { createBack, createInstall, isInstalled } from "./install.js";
 import { createSound } from "./sound.js";
 import { bossName, language, speak, t } from "./texts.js";
 
@@ -18,6 +19,14 @@ const field = createField($("field"));
 const controls = createControls($("field"), { pause: pauseOrGoBack, full: toggleFull, pick, mute: toggleSound, turn: turnMap });
 const aim = createAim($("field"), $("bomb"), { reach: field.reach, isReady, isStick: controls.isStick, drop });
 const sound = createSound();
+const install = createInstall(() => {
+  const button = panel.querySelector("[data-do=install]");
+  if (button) button.hidden = !install.isOffered();
+});
+const enterApp = createBack(() => state === "title", () => {
+  if (state === "over") toTitle();
+  else if (state !== "paused") pauseOrGoBack();
+});
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 // some browsers don't even let the page look at what is saved
@@ -78,6 +87,7 @@ function show(next, html = "") {
   aim.release();
   showBomb();
   document.body.dataset.state = state;
+  enterApp();
   sound.muffle(state !== "playing");
   if (html) {
     panel.scrollTop = 0;
@@ -228,7 +238,14 @@ const best = () => runs[0]?.score ?? 0;
 function showTitle() {
   trip = null;
   const { stars } = campaign;
-  show("title", screens.title(best(), campaign.ended ? t.campaign.finished : Object.keys(stars).length ? t.campaign.continueAt(journey.nextStage(campaign, false)) : "", todaysTwist()));
+  show("title", screens.title(best(), campaign.ended ? t.campaign.finished : Object.keys(stars).length ? t.campaign.continueAt(journey.nextStage(campaign, false)) : "", todaysTwist(), install.isOffered()));
+}
+
+/** Leaves the run for the title screen. */
+function toTitle() {
+  sound.stop();
+  run = opening();
+  showTitle();
 }
 
 function showOver() {
@@ -425,9 +442,13 @@ async function toggleFull() {
     if (isFull()) await (document.exitFullscreen ?? document.webkitExitFullscreen).call(document);
     else await (root.requestFullscreen ?? root.webkitRequestFullscreen).call(root);
   } catch {
-    $("notice").textContent = t.noFull;
-    setTimeout(() => { $("notice").textContent = ""; }, 3000);
+    notify(t.noFull, 3000);
   }
+}
+
+function notify(text, wait) {
+  $("notice").textContent = text;
+  setTimeout(() => { if ($("notice").textContent === text) $("notice").textContent = ""; }, wait);
 }
 
 function frame(now) {
@@ -533,11 +554,8 @@ panel.addEventListener("click", (event) => {
     if (state === "paused" && !isSure(button, t.campaign.leaveSure)) return;
     sound.stop();
     showMap();
-  } else if (button.dataset.do === "menu") {
-    sound.stop();
-    run = opening();
-    showTitle();
-  } else if (button.dataset.do === "stage") startStage(place);
+  } else if (button.dataset.do === "menu") toTitle();
+  else if (button.dataset.do === "stage") startStage(place);
   else if (button.dataset.do === "retry") startStage({ id: run.plan.stage.id, isHard: run.plan.isHard });
   else if (button.dataset.do === "next") showMap({ id: STAGES[STAGES.findIndex(({ id }) => id === place.id) + 1].id });
   else if (button.dataset.do === "ending") showEnding();
@@ -561,10 +579,9 @@ panel.addEventListener("click", (event) => {
   else if (button.dataset.do === "guide" || button.dataset.do === "scores") goTo(button.dataset.do);
   else if (button.dataset.do === "title") {
     if (state === "paused" && !isSure(button, t.leaveSure)) return;
-    sound.stop();
-    run = opening();
-    showTitle();
+    toTitle();
   }
+  else if (button.dataset.do === "install") install.ask().then((asked) => { if (!asked) notify(t.installApple, 9000); });
   else if (button.dataset.do === "daily") openDaily();
   else if (button.dataset.do === "start-daily") startDaily();
   else if (button.dataset.do === "today") {
@@ -588,7 +605,8 @@ panel.addEventListener("click", (event) => {
 const focusOn = (query) => panel.querySelector(query).focus({ preventScroll: true });
 $("pause").addEventListener("click", togglePause);
 $("full").addEventListener("click", () => { toggleFull(); $("full").blur(); });
-$("full").hidden = !canFill;
+$("full").hidden = !canFill || isInstalled;
+$("profile").hidden = isInstalled;
 $("sound").addEventListener("click", () => { toggleSound(); $("sound").blur(); });
 speak(savedLanguage() ?? (navigator.language.startsWith("pt") ? "pt" : "en"));
 translatePage();

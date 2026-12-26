@@ -44,6 +44,9 @@ is on air and restarts the clock; when the time is up, the owner's version comes
   the whole game without a screen: the same seed and inputs always give the same run,
   and `texts.js` has every text in English and Portuguese. `campaign.js` has the 25 stages of the
   campaign, `story.js` their texts and `map.js` their screens; its progress stays in the browser
+- `public/play/manifest.json`, `public/play/install.js` and `public/play-worker.js`: the game as an
+  app that can be installed from the browser and played without internet. A new file of the game also
+  goes in the list of `play-worker.js`
 
 Create the tables once with `psql "$DATABASE_URL" -f schema.sql`. The server reads:
 
@@ -75,6 +78,23 @@ profile's README. It never changes after that: the pieces do.
 Write a function in the file of the piece, in `drawings/`, that takes `theme`, `phone` and the texts
 of the piece. Then give it a name in the `designs` of that piece, in `pieces.py`, and it shows up in
 the catalog. If it has no place for one of the texts, say so with `hides`.
+
+## Publishing the game on Google Play
+
+Not done yet, but the installable game is already what the store needs: the Android app is only a
+shell that opens it, a Trusted Web Activity, so changes to the game don't need a new version of the app.
+
+1. Create the developer account, confirm who you are, and check the rules for new accounts, such as
+   how many testers they need and for how long.
+2. Outside this repository, run `npx @bubblewrap/cli init --manifest <address>/play/manifest.json` and
+   then `npx @bubblewrap/cli build`. It makes the file for the store and the key that signs it.
+   Keep the key and its password safe, with a copy, and never in a repository.
+3. Send the file to Play and copy, from its app signing page, the SHA-256 of the key that Play uses.
+   Put it in `public/.well-known/assetlinks.json`, or the app shows the address bar of the browser.
+4. Write a privacy policy, because the ranking stores the GitHub username, and fill in the store page.
+
+Don't change the address of the site, nor `id`, `start_url` and `scope` in the manifest, after people
+install the game: the progress of the campaign stays in the browser, tied to that address.
 
 ## Tests
 

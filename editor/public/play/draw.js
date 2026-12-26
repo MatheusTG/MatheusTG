@@ -1,7 +1,7 @@
 // Draws a run on the canvas. It only reads the run, apart from taking its events.
 import { target } from "./campaign.js";
 import { SKINS } from "./progress.js";
-import { BOMB, CHARGE, DEAL, HEARTS, KINDS, chains, isHidden, pending, shields } from "./rules.js";
+import { BOMB, CHARGE, DEAL, HEARTS, KINDS, chains, holdOf, isHidden, pending, shields } from "./rules.js";
 import { drawFloor, drawLegacy, drawOver, drawUnder } from "./scenery.js";
 import { CORAL, INK, MINT, YELLOW, box, dot, eyes, line, shadow } from "./shapes.js";
 import { bossName, t } from "./texts.js";
@@ -144,7 +144,7 @@ export function createField(canvas) {
       if (Math.abs(hole.x - left - viewWidth / 2) < viewWidth / 2 + BOMB.radius && Math.abs(hole.y - top - viewHeight / 2) < viewHeight / 2 + BOMB.radius) drawHole(x, hole);
     }
     for (const zone of run.zones) drawZone(x, zone);
-    if (run.deal?.spot) drawSpot(x, run.deal.spot, run.time, pending(run.deal));
+    if (run.deal?.spot) drawSpot(x, run.deal.spot, run.time, pending(run.deal), holdOf(run.deal));
     for (const drop of run.drops) drawTarget(x, drop.x, drop.y, 1);
     for (const cell of run.cells) drawCell(x, cell, run.time);
     for (const chest of run.chests) drawChest(x, chest, run.time);
@@ -321,11 +321,11 @@ function drawChest(x, chest, time) {
   x.restore();
 }
 
-/** Where the `points` of the transaction are kept. The ring shows how much time is left. */
-function drawSpot(x, spot, time, points) {
+/** Where the `points` of the transaction are kept. It takes `hold` seconds to load, and the ring shows how much time is left to get there. */
+function drawSpot(x, spot, time, points, hold) {
   const isLate = spot.left < 4 && Math.sin(time * 14) > 0;
   dot(x, spot.x, spot.y, DEAL.radius, isLate ? "#7ff0e222" : "#7ff0e24d");
-  if (spot.held) dot(x, spot.x, spot.y, DEAL.radius * Math.min(1, spot.held / DEAL.hold), "#7ff0e2b3"); // how much of the load is done
+  if (spot.held) dot(x, spot.x, spot.y, DEAL.radius * Math.min(1, spot.held / hold), "#7ff0e2b3"); // how much of the load is done
   x.lineWidth = 6;
   for (const [part, color] of [[1, "#0006"], [Math.max(0, spot.left / DEAL.open), MINT]]) {
     x.strokeStyle = color;
@@ -339,7 +339,8 @@ function drawSpot(x, spot, time, points) {
   x.lineWidth = 4;
   x.strokeStyle = INK;
   x.lineJoin = "round";
-  for (const [text, y, color] of [["COMMIT", points ? -9 : 0, "#fff"], [points ? `+${points}` : "", 11, YELLOW]]) {
+  // the robot covers the middle while it loads, so the seconds go above
+  for (const [text, y, color] of [["COMMIT", points ? -17 : 0, "#fff"], [points ? `+${points}` : "", 1, YELLOW], [points ? t.deal.seconds(Math.max(0, hold - spot.held)) : "", spot.held ? -DEAL.radius - 15 : 19, "#fff"]]) {
     x.strokeText(text, spot.x, spot.y + y);
     x.fillStyle = color;
     x.fillText(text, spot.x, spot.y + y);
