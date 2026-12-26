@@ -30,6 +30,11 @@ is on air and restarts the clock; when the time is up, the owner's version comes
 - `session.py`: the cookie that keeps the owner signed in for 30 days
 - `notices.py`: emails the owner when an edit waits for approval
 - `api/clean.py`: erases the codes of old visitors; `vercel.json` has it called every day
+- `game.py`: asks Data Keeper, a game with its own site and repository, who the first places are, for the
+  `ranking` piece. The last answer stays in the database, for when the game is off
+- `public/play.html`, `public/moved.js` and `public/play-worker.js`: the old address of the game. They
+  take the player to the new one, with the progress kept in the browser
+- `package.json`: tells Node how to read the JavaScript files; nothing is installed
 - `web.py`: what the addresses share
 - `public/`: the page of the editor, for visitors and for the owner, who can see how an edit would
   look before approving it

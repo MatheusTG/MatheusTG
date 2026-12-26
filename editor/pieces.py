@@ -20,6 +20,7 @@ from drawings import (
     toolkit,
 )
 from drawings.svg import EMPTY
+from game import GAME_URL
 from rules import EditRefused
 
 SLOTS = 16
@@ -208,7 +209,7 @@ PIECES = {
         "Links",
         {"robot": Design(play.robot), **BUTTONS},
         {"label": Text("Play", 14)},
-        link=f"{EDITOR_URL}/play.html",
+        link=GAME_URL,
     ),
     "now": Piece(
         "Content",
@@ -278,7 +279,7 @@ PIECES = {
             "invite": Text("This place is yours", 22),
             "period": One("all", {"all": "All time", "week": "This week"}),
         },
-        link=f"{EDITOR_URL}/play.html",
+        link=GAME_URL,
         ranked=True,
     ),
     "journey": Piece("Content", {"timeline": Design(journey.draw)}, {}),

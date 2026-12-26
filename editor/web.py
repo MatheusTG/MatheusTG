@@ -10,6 +10,7 @@ from urllib.parse import parse_qsl, urlsplit
 
 import psycopg
 
+import game
 import pieces
 import session
 import storage
@@ -70,6 +71,14 @@ class Handler(BaseHTTPRequestHandler):
             self.reply_json(403, {"error": str(refusal)})
         except ValueError:
             self.reply_json(400, {"error": "invalid request"})
+
+    def places(self, items, slot):
+        """The first places of the game, if the piece in this slot shows them."""
+        period = pieces.ranking_period(items, slot)
+        if period is None:
+            return []
+        with connect() as db:
+            return game.first_places(db, period, now())
 
     def on_air(self):
         with connect() as db:

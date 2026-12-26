@@ -27,3 +27,10 @@ create table edits (
     duration interval not null,
     check (status <> 'live' or live_at is not null)
 );
+
+-- the last places that the game told, for when it doesn't answer
+create table game_places (
+    only_row boolean primary key default true check (only_row),
+    places jsonb not null,
+    asked_at timestamptz not null
+);
