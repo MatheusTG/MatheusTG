@@ -87,7 +87,8 @@ export const title = (best, campaign, twist) => `<h1>Data Keeper</h1>
   ${best ? `<p><b>${t.yourBest(best)}</b></p>` : ""}
   <div class="menu"><button type="button" data-do="daily"${twist ? "" : " hidden"}>${icon("daily")}<span>${t.daily}<small>${twist ? t.twists[twist][0] : ""}</small></span></button><button type="button" data-do="scores">${icon("scores")}${t.scores}</button><button type="button" data-do="guide">${icon("guide")}${t.guide}</button>
   <div role="group" aria-label="${t.language}">${Object.keys(TEXTS).map((one) =>
-    `<button type="button" data-language="${one}" lang="${one}" aria-label="${{ en: "English", pt: "Português" }[one]}" aria-pressed="${one === language}">${one.toUpperCase()}</button>`).join("")}</div></div>`;
+    `<button type="button" data-language="${one}" lang="${one}" aria-label="${{ en: "English", pt: "Português" }[one]}" aria-pressed="${one === language}">${one.toUpperCase()}</button>`).join("")}</div></div>
+  <p class="credit">${t.credit}</p>`;
 
 const back = () => `<button type="button" class="back" data-do="back">${t.back}</button>`;
 
