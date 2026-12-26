@@ -156,6 +156,10 @@ export function createBand(context, music, effects) {
     absorbed: (at) => tone(effects, at, { shape: "sine", from: 1300, to: 500, length: 0.25, volume: 0.25 }),
     revive: (at) => tune(at, [60, 67, 72, 79, 84], 0.09, { length: 0.25, volume: 0.13 }),
     chest: (at) => tune(at, [67, 71, 74, 79, 83, 86], 0.06, { shape: "triangle", length: 0.22, volume: 0.25 }),
+    times: (at) => tune(at, [79, 84, 91], 0.05, { shape: "triangle", length: 0.14, volume: 0.22 }),
+    spot: (at) => tune(at, [71, 78], 0.12, { shape: "triangle", length: 0.2, volume: 0.2 }),
+    commit: (at) => tune(at, [67, 72, 76, 79, 84, 88], 0.05, { shape: "triangle", length: 0.24, volume: 0.28 }),
+    undone: (at) => tune(at + 0.12, [67, 63, 58, 51], 0.09, { length: 0.16, volume: 0.13 }),
     over: (at) => tune(at, [69, 65, 62, 57], 0.17, { shape: "triangle", length: 0.34, volume: 0.3 }),
     record: (at) => tune(at, [72, 72, 79, 76, 79, 84], 0.12, { length: 0.24, volume: 0.14 }),
   };

@@ -1,15 +1,15 @@
 // Draws a run on the canvas. It only reads the run, apart from taking its events.
 import { target } from "./campaign.js";
 import { SKINS } from "./progress.js";
-import { BOMB, CHARGE, HEARTS, KINDS, chains, isHidden, shields } from "./rules.js";
+import { BOMB, CHARGE, DEAL, HEARTS, KINDS, chains, isHidden, shields } from "./rules.js";
 import { drawFloor, drawLegacy, drawOver, drawUnder } from "./scenery.js";
 import { CORAL, INK, MINT, YELLOW, box, dot, eyes, line, shadow } from "./shapes.js";
 import { bossName, t } from "./texts.js";
 
 const SPARKS = { null: "#d8324a", dup: "#ef7cc0", mini: "#ef7cc0", out: YELLOW, cache: "#c9a26b", code: "#4fc38a", hop: "#4fc38a", leak: "#5b8def", thief: "#f29b38", mimic: "#e5533d", reveal: CORAL, zero: YELLOW, legacy: "#6dff8f", node: MINT, serverhit: CORAL, thrown: CORAL, crash: CORAL, boss: CORAL, hurt: "#fff", level: MINT,
-  loop: "#4fc3f7", lock: YELLOW, fork: CORAL, explosion: YELLOW, drop: CORAL, angry: CORAL, chest: YELLOW, revive: MINT, absorbed: MINT, turbo: YELLOW };
+  loop: "#4fc3f7", lock: YELLOW, fork: CORAL, explosion: YELLOW, drop: CORAL, angry: CORAL, chest: YELLOW, revive: MINT, absorbed: MINT, turbo: YELLOW, commit: MINT, undone: CORAL };
 const PARTY = [MINT, CORAL, YELLOW, "#fff", "#a48bff", "#ef7cc0"];
-const BIG = ["drop", "legacy", "node", "crash", "zero", "boss", "loop", "lock", "fork", "angry", "level", "chest", "revive"];
+const BIG = ["drop", "legacy", "node", "crash", "zero", "boss", "loop", "lock", "fork", "angry", "level", "chest", "revive", "commit"];
 const FONT = '"Space Grotesk", system-ui, sans-serif';
 
 export function createField(canvas) {
@@ -29,10 +29,10 @@ export function createField(canvas) {
   }
 
   function take({ events, plan }) {
-    for (const { type, x: ex, y: ey, kind, lap, points, radius, to } of events) {
+    for (const { type, x: ex, y: ey, kind, lap, points, radius, to, times } of events) {
       if (type === "warning") [warning, warningText] = [2.4, t.incoming(bossName(kind, lap))];
       if (type === "rare") [warning, warningText] = [2.4, t.incoming(t.enemies[kind][0])];
-      if (radius) rings.push({ x: ex, y: ey, radius, left: 0.4, color: type === "wave" ? MINT : YELLOW });
+      if (radius) rings.push({ x: ex, y: ey, radius, left: 0.4, color: ["wave", "commit"].includes(type) ? MINT : YELLOW });
       if (to) links.push({ x: ex, y: ey, to, left: 0.18 });
       if (type === "explosion") shake = Math.max(shake, 4);
       if (type === "angry" || type === "thrown") shake = 9;
@@ -45,6 +45,7 @@ export function createField(canvas) {
           sparks.push({ x: ex, y: ey - 10, dx: Math.cos(angle) * speed, dy: Math.sin(angle) * speed, left: 0.8 + Math.random() * 0.9, color: PARTY[i % 6] });
         }
       }
+      if (type === "times") say(ex, ey - 34, `×${times}`, YELLOW);
       if (!SPARKS[type]) continue;
       if (type === "hurt") shake = 9;
       if (KINDS[type]?.isBoss) shake = 12;
@@ -53,6 +54,8 @@ export function createField(canvas) {
         sparks.push({ x: ex, y: ey, dx: Math.cos(angle) * speed, dy: Math.sin(angle) * speed, left: 0.5, color: SPARKS[type] });
       }
       if (KINDS[type] && points && !plan) sparks.push({ x: ex, y: ey - 14, dx: 0, dy: -40, left: 0.6, color: "#fff", text: `+${points}` });
+      if (type === "commit") say(ex, ey - 34, `COMMIT +${points}`, MINT);
+      if (type === "undone") say(ex, ey - 34, `${t.deal.undone} −${points}`, "#ffb3a6");
     }
     events.length = 0;
     sparks = sparks.slice(-220);
@@ -60,15 +63,26 @@ export function createField(canvas) {
     links = links.slice(-60);
   }
 
+  /** Bigger words, that stay longer than the points of an enemy. */
+  function say(ex, ey, text, color) {
+    sparks.push({ x: ex, y: ey, dx: 0, dy: -26, left: 1.5, color, text, isBig: true });
+  }
+
   function drawSparks(passed) {
     x.textAlign = "center";
-    x.font = "700 13px monospace";
     for (const spark of sparks) {
+      x.font = spark.isBig ? `700 20px ${FONT}` : "700 13px monospace";
       spark.left -= passed;
       spark.x += spark.dx * passed;
       spark.y += spark.dy * passed;
       x.globalAlpha = Math.max(0, Math.min(1, spark.left * 2.5));
       x.fillStyle = spark.color;
+      if (spark.isBig) {
+        x.lineWidth = 4;
+        x.strokeStyle = INK;
+        x.lineJoin = "round";
+        x.strokeText(spark.text, spark.x, spark.y);
+      }
       if (spark.text) x.fillText(spark.text, spark.x, spark.y);
       else x.fillRect(spark.x - 2.5, spark.y - 2.5, 5, 5);
     }
@@ -130,6 +144,7 @@ export function createField(canvas) {
       if (Math.abs(hole.x - left - viewWidth / 2) < viewWidth / 2 + BOMB.radius && Math.abs(hole.y - top - viewHeight / 2) < viewHeight / 2 + BOMB.radius) drawHole(x, hole);
     }
     for (const zone of run.zones) drawZone(x, zone);
+    if (run.deal?.spot) drawSpot(x, run.deal.spot, run.time);
     for (const drop of run.drops) drawTarget(x, drop.x, drop.y, 1);
     for (const cell of run.cells) drawCell(x, cell, run.time);
     for (const chest of run.chests) drawChest(x, chest, run.time);
@@ -158,7 +173,7 @@ export function createField(canvas) {
     if (hud) {
       drawHud(x, run, width, height);
       for (const chest of run.chests) drawArrow(x, (chest.x - left) * zoom, (chest.y - top) * zoom, width, height);
-      const place = run.plan && target(run);
+      const place = run.plan ? target(run) : run.deal?.spot;
       if (place) drawArrow(x, (place.x - left) * zoom, (place.y - top) * zoom, width, height, MINT);
     }
     if (hearts) drawHearts(x, run);
@@ -304,6 +319,28 @@ function drawChest(x, chest, time) {
   box(x, -19, -16, 38, 14, 7, YELLOW, INK);
   box(x, -5, -7, 10, 11, 3, "#fff", INK);
   x.restore();
+}
+
+/** Where the points of the transaction are kept. The ring shows how much time is left. */
+function drawSpot(x, spot, time) {
+  const isLate = spot.left < 4 && Math.sin(time * 14) > 0;
+  dot(x, spot.x, spot.y, DEAL.radius, isLate ? "#7ff0e222" : "#7ff0e24d");
+  x.lineWidth = 6;
+  for (const [part, color] of [[1, "#0006"], [Math.max(0, spot.left / DEAL.open), MINT]]) {
+    x.strokeStyle = color;
+    x.beginPath();
+    x.arc(spot.x, spot.y, DEAL.radius, -Math.PI / 2, -Math.PI / 2 + part * Math.PI * 2);
+    x.stroke();
+  }
+  x.font = "700 15px monospace";
+  x.textAlign = "center";
+  x.textBaseline = "middle";
+  x.lineWidth = 4;
+  x.strokeStyle = INK;
+  x.lineJoin = "round";
+  x.strokeText("COMMIT", spot.x, spot.y);
+  x.fillStyle = "#fff";
+  x.fillText("COMMIT", spot.x, spot.y);
 }
 
 function drawChain(x, a, b) {

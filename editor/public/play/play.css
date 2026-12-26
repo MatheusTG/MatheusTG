@@ -32,7 +32,9 @@ button { font: inherit; color: var(--ink); cursor: pointer; touch-action: manipu
 #hud { position: fixed; inset: 0; pointer-events: none; }
 #hud > p { position: absolute; top: 10px; left: 50%; translate: -50%; display: grid; text-align: center; line-height: 1.1; }
 #score { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
-#mode { font-size: 13px; font-weight: 700; color: #ffd84d; }
+#mode, #deal { font-size: 13px; font-weight: 700; color: #ffd84d; }
+#deal { font-size: 15px; font-variant-numeric: tabular-nums; }
+#panel .lost { color: #ffb3a6; font-weight: 700; }
 #clock { font-size: 15px; font-variant-numeric: tabular-nums; }
 
 #profile { position: fixed; top: 10px; left: 10px; z-index: 3; min-height: 44px; display: grid; place-items: center; padding: 0 14px; border-radius: 10px; background: #0008; color: #fff; font-weight: 700; text-decoration: none; }

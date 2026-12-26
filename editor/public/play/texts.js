@@ -28,6 +28,10 @@ const en = {
   summary: (level, cleaned, time) => `Level ${level}, ${cleaned} dirty values cleaned in ${time}.`,
   bestIs: (score) => `Your best is ${score}.`,
   incoming: (name) => `${name} incoming!`,
+  deal: {
+    undone: "Transaction undone", open: "COMMIT is open", how: "Reach the circle to keep your bonus. If something hits you first, you lose it.",
+    lost: (points) => `${points} bonus points were lost before a COMMIT.`,
+  },
   bomb: {
     won: "You beat the first four bosses", take: "Got it", every: (seconds) => `A bomb every ${seconds} seconds, wherever you want`,
     text: (seconds) => `A bomb that wipes out everything around the place where it falls. Bosses only lose part of their health, and it never hurts you. It loads again in ${seconds} seconds, and it is yours until the end of this run.`,
@@ -90,6 +94,7 @@ const en = {
     cells: ["Clean cells", "Most enemies leave one when they are cleaned. Get close to pick them up: they fill the bar at the bottom and take you to the next level."],
     hearts: ["Hearts", "You have 5. Each hit takes one, and the robot blinks for a moment while nothing can hurt it. The run ends when they are all gone."],
     chest: ["Boss chest", "Bosses drop it. Walk to it to pick a super bonus. If it is out of sight, a yellow arrow shows the way."],
+    deal: ["Transaction", "Only in endless runs. Each enemy you clean also puts its points in a bonus, and cleaning many without being hit makes it count up to 5 times. It only becomes score if you reach a COMMIT circle, which opens now and then and soon closes. Lose a heart first and the bonus is gone. Databases work like this too: until the COMMIT, everything can be undone."],
     bomb: ["DROP TABLE", "Beat the first four bosses of an endless run, or of the daily challenge, and until the end of that run you get a bomb every 30 seconds. It wipes out everything where it falls and leaves a mark on the floor. Press its button and then the place, or drag it there. In SQL, DROP TABLE deletes a whole table."],
   },
   enemies: {
@@ -182,6 +187,10 @@ const pt = {
   summary: (level, cleaned, time) => `Nível ${level}, ${cleaned} dados sujos limpos em ${time}.`,
   bestIs: (score) => `Seu recorde é ${score}.`,
   incoming: (name) => `${name} chegando!`,
+  deal: {
+    undone: "Transação desfeita", open: "COMMIT aberto", how: "Chegue ao círculo para guardar o bônus. Se levar dano antes, você o perde.",
+    lost: (points) => `${points} pontos de bônus se perderam antes do COMMIT.`,
+  },
   bomb: {
     won: "Você venceu os quatro primeiros chefes", take: "Entendi", every: (seconds) => `Uma bomba a cada ${seconds} segundos, onde você quiser`,
     text: (seconds) => `Uma bomba que apaga tudo em volta de onde cai. Os chefes perdem só uma parte da vida, e ela nunca machuca você. Carrega de novo em ${seconds} segundos e é sua até o fim desta partida.`,
@@ -244,6 +253,7 @@ const pt = {
     cells: ["Células limpas", "Quase todo inimigo deixa uma ao ser limpo. Chegue perto para recolher: elas enchem a barra de baixo e levam você ao próximo nível."],
     hearts: ["Corações", "Você tem 5. Cada golpe tira um, e o robô pisca por um momento em que nada o atinge. A partida acaba quando todos somem."],
     chest: ["Baú do chefe", "Os chefes deixam um. Ande até ele para escolher um super bônus. Se ele estiver fora da tela, uma seta amarela mostra o caminho."],
+    deal: ["Transação", "Só no modo infinito. Cada inimigo limpo também soma seus pontos a um bônus, e limpar muitos sem levar dano faz ele valer até 5 vezes. Ele só vira pontuação se você chegar a um círculo de COMMIT, que abre de tempos em tempos e logo fecha. Se perder um coração antes, o bônus some. Nos bancos de dados é assim: até o COMMIT, tudo pode ser desfeito."],
     bomb: ["DROP TABLE", "Vença os quatro primeiros chefes de uma partida, no modo infinito ou no desafio do dia, e até o fim dela você tem uma bomba a cada 30 segundos. Ela apaga tudo onde cai e deixa uma marca no chão. Aperte o botão dela e depois o lugar, ou arraste até lá. Em SQL, DROP TABLE apaga uma tabela inteira."],
   },
   enemies: {

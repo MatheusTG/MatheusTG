@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { newStage } from "../public/play/campaign.js";
 import { ENTRIES, maxOf } from "../public/play/guide.js";
-import { BOMB, BOSSES, CHARGE, COMBOS, HEARTS, KINDS, SUPERS, TWISTS, UPGRADES, addEnemy, autopilot, choose, newRun, replay, step, throwBomb } from "../public/play/rules.js";
+import { BOMB, BOSSES, CHARGE, COMBOS, DEAL, HEARTS, KINDS, SUPERS, TWISTS, UPGRADES, addEnemy, autopilot, choose, newRun, replay, pending, step, throwBomb, timesOf } from "../public/play/rules.js";
 import * as scores from "../public/play/scores.js";
 import * as screens from "../public/play/screens.js";
 import { TEXTS, bossName, speak } from "../public/play/texts.js";
@@ -129,6 +130,57 @@ test("the bomb cleans what is around it, copies too, and leaves a hole without h
   assert.equal(run.hearts, HEARTS);
   waitFor(run, 5);
   assert.deepEqual(run.holes, [{ x: 60, y: 0 }]);
+});
+
+/** A run with nobody around and points in its transaction. */
+function dealing(streak = 0) {
+  const run = newRun(1);
+  Object.assign(run, { untilEnemy: 1e9, untilBoss: 1e9 });
+  Object.assign(run.deal, { pot: 100, streak });
+  return run;
+}
+
+test("cleaning many enemies in a row makes the transaction count more times", () => {
+  assert.deepEqual([0, ...DEAL.steps].map((streak) => timesOf({ streak })), [1, 2, 3, 4, 5]);
+  const run = dealing(DEAL.steps[0] - 1);
+  addEnemy(run, "null", 90, 0).hp = 1;
+  waitFor(run, 1.5);
+  assert.deepEqual([run.score, run.deal.pot, pending(run.deal)], [KINDS.null.points + 2, 100 + KINDS.null.points, 2 * (100 + KINDS.null.points)]);
+});
+
+test("a COMMIT opens away from the robot, and only reaching it keeps the points", () => {
+  const run = dealing(DEAL.steps[1]);
+  waitFor(run, DEAL.gap + 0.1);
+  const { spot } = run.deal;
+  assert.ok(Math.abs(Math.hypot(spot.x, spot.y) - DEAL.far) < 1);
+  assert.equal(run.score, 0);
+  [run.x, run.y] = [spot.x, spot.y];
+  step(run, 0, 0);
+  assert.deepEqual([run.score, run.deal.pot, run.deal.streak, run.deal.spot], [300, 0, 0, null]);
+});
+
+test("a COMMIT that nobody reaches closes, and the points stay at risk", () => {
+  const run = dealing();
+  waitFor(run, DEAL.gap + DEAL.open + 0.2);
+  assert.deepEqual([run.deal.spot, run.deal.pot, run.score], [null, 100, 0]);
+});
+
+test("losing a heart undoes the transaction, but not the score nor what FIREWALL stops", () => {
+  for (const [firewall, pot, lost] of [[0, 0, 200], [1, 100, 0]]) {
+    const run = dealing(DEAL.steps[0]);
+    run.score = 50;
+    run.untilShot = 1e9;
+    run.supers.firewall = firewall;
+    addEnemy(run, "null", 5, 0);
+    step(run, 0, 0);
+    assert.deepEqual([run.score, run.deal.pot, run.deal.lost], [50, pot, lost]);
+  }
+});
+
+test("only endless runs have a transaction", () => {
+  assert.ok(newRun(1).deal);
+  assert.equal(newStage("1-1", 1).deal, null);
+  for (const twist of TWISTS) assert.equal(newRun(1, twist).deal, null);
 });
 
 test("the bomb takes only a part of the health of a boss", () => {
