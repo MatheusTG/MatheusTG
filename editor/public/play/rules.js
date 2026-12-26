@@ -72,7 +72,8 @@ const JUMPS = 2; // enemies that a hit reaches with JOIN
 /** Won with the first four bosses, once in a run: the player chooses where it falls. */
 export const BOMB = { name: "DROP TABLE", wait: 30, fuse: 0.5, radius: 130, reach: 450, bossShare: 0.12 };
 // The transaction of an endless run: points that only count at a COMMIT. `steps` are the enemies cleaned for each time more.
-export const DEAL = { steps: [15, 40, 80, 140], gap: 26, open: 8, hold: 1, far: 330, radius: 44 };
+// A COMMIT takes `hold` seconds to load, and each one makes the next take `more`, up to `most`.
+export const DEAL = { steps: [15, 40, 80, 140], gap: 26, open: 8, hold: 1, more: 0.2, most: 4, far: 330, radius: 44 };
 export const CHARGE = 30; // cells that VACUUM needs for each wave
 
 function power(base, times) {
@@ -233,6 +234,7 @@ export function damage(run, enemy, amount = 1 + run.upgrades.dmg) {
 
 /** How many times the points of the transaction count. */
 export const timesOf = (deal) => 1 + DEAL.steps.filter((step) => deal.streak >= step).length;
+export const holdOf = (deal) => Math.min(DEAL.most, DEAL.hold + DEAL.more * deal.commits);
 export const pending = (deal) => deal.pot * timesOf(deal);
 
 function addToDeal(run, points) {
@@ -262,13 +264,14 @@ function moveDeal(run) {
   }
   const { spot } = deal, { x, y } = spot;
   if (deal.pot > 0 && length(x - run.x, y - run.y) < DEAL.radius) {
-    if (!spot.held) run.events.push({ type: "holding", x, y });
+    const before = spot.held;
     spot.held += DT; // it doesn't close meanwhile
+    if (!before || Math.floor(spot.held) > Math.floor(before)) run.events.push({ type: "holding", x, y });
   } else {
     spot.held = deal.pot ? Math.max(0, spot.held - 2 * DT) : 0;
     spot.left -= DT;
   }
-  const isKept = spot.held >= DEAL.hold;
+  const isKept = spot.held >= holdOf(deal);
   if (isKept) {
     const points = closeDeal(run);
     run.score += points;

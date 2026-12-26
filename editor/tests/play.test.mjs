@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { newStage } from "../public/play/campaign.js";
 import { ENTRIES, maxOf } from "../public/play/guide.js";
-import { BOMB, BOSSES, CHARGE, COMBOS, DEAL, HEARTS, KINDS, SUPERS, TWISTS, UPGRADES, addEnemy, autopilot, choose, newRun, replay, pending, step, throwBomb, timesOf } from "../public/play/rules.js";
+import { BOMB, BOSSES, CHARGE, COMBOS, DEAL, HEARTS, KINDS, SUPERS, TWISTS, UPGRADES, addEnemy, autopilot, choose, holdOf, newRun, replay, pending, step, throwBomb, timesOf } from "../public/play/rules.js";
 import * as scores from "../public/play/scores.js";
 import * as screens from "../public/play/screens.js";
 import { TEXTS, bossName, speak } from "../public/play/texts.js";
@@ -165,6 +165,18 @@ test("a COMMIT opens away from the robot, and only staying in it keeps the point
   run.x = spot.x;
   waitFor(run, DEAL.hold + 0.1);
   assert.deepEqual([run.score, run.deal.pot, run.deal.streak, run.deal.spot], [300, 0, 0, null]);
+});
+
+test("each COMMIT makes the next one take longer to load, up to a limit", () => {
+  assert.deepEqual([0, 1, 5, 15, 40].map((commits) => holdOf({ commits }).toFixed(1)), ["1.0", "1.2", "2.0", "4.0", "4.0"]);
+  const run = dealing();
+  run.deal.commits = 5;
+  waitFor(run, DEAL.gap + 0.1);
+  [run.x, run.y] = [run.deal.spot.x, run.deal.spot.y];
+  waitFor(run, 1.9);
+  assert.equal(run.score, 0);
+  waitFor(run, 0.2);
+  assert.deepEqual([run.score, run.deal.commits], [100, 6]);
 });
 
 test("a COMMIT that nobody reaches closes, and the points stay at risk", () => {
