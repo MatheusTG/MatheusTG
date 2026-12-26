@@ -1,6 +1,6 @@
 import { createField, drawPortrait } from "./draw.js";
 import { ENTRIES, createDemo, maxOf } from "./guide.js";
-import { BOMB, COMBOS, KINDS, TWISTS, autopilot, choose, newRun, replay, step, throwBomb, timesOf } from "./rules.js";
+import { BOMB, COMBOS, KINDS, TWISTS, autopilot, choose, newRun, pending, replay, step, throwBomb, timesOf } from "./rules.js";
 import { STAGES, WORLDS, newStage, progress as partOf } from "./campaign.js";
 import * as map from "./map.js";
 import * as journey from "./progress.js";
@@ -465,7 +465,7 @@ function frame(now) {
 /** The points still at risk, and the first COMMIT explained. */
 function showDeal() {
   const { deal } = run;
-  $("deal").textContent = deal?.pot ? `+${deal.pot} × ${timesOf(deal)}` : "";
+  $("deal").textContent = deal?.pot ? t.deal.bonus(pending(deal), timesOf(deal)) : "";
   const isFacing = run.enemies.some(({ kind }) => KINDS[kind].isBoss); // the bar of a boss takes the place of the explanation
   if (isExplaining && (!deal?.spot || isFacing)) {
     isExplaining = false;

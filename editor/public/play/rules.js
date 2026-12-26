@@ -107,7 +107,7 @@ export function random(run) {
 
 // What changes in the challenge of each day, from Monday to Sunday.
 export const TWISTS = ["rain", "outliers", "slow", "fragile", "friday", "double", "queue"];
-const CLOCK = 0.9; // the difficulty of an endless run grows this much slower than the time
+export const CLOCK = 0.9; // the difficulty of an endless run grows this much slower than the time
 const HEAD_START = 120; // seconds of difficulty that the run of Friday starts with
 
 /** Draws that depend only on the seed and on what they are for, whatever the player has done until then. */

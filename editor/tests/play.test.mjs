@@ -185,6 +185,11 @@ test("losing a heart undoes the transaction, but not the score nor what FIREWALL
   }
 });
 
+test("the guide says when each enemy really arrives, at the pace of an endless run", () => {
+  speak("en");
+  assert.match(screens.guide({ tab: "enemies", id: "zero", level: 0 }), /From 6:40/);
+});
+
 test("only endless runs have a transaction", () => {
   assert.ok(newRun(1).deal);
   assert.equal(newStage("1-1", 1).deal, null);

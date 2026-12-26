@@ -29,6 +29,7 @@ const en = {
   bestIs: (score) => `Your best is ${score}.`,
   incoming: (name) => `${name} incoming!`,
   deal: {
+    bonus: (points, times) => `Bonus: ${points} (×${times})`,
     undone: "Transaction undone", open: "COMMIT is open", how: "Stay in the circle until it fills up to keep your bonus. If something hits you first, you lose it.",
     lost: (points) => `${points} bonus points were lost before a COMMIT.`,
   },
@@ -188,6 +189,7 @@ const pt = {
   bestIs: (score) => `Seu recorde é ${score}.`,
   incoming: (name) => `${name} chegando!`,
   deal: {
+    bonus: (points, times) => `Bônus: ${points} (×${times})`,
     undone: "Transação desfeita", open: "COMMIT aberto", how: "Fique no círculo até ele encher para guardar o bônus. Se levar dano antes, você o perde.",
     lost: (points) => `${points} pontos de bônus se perderam antes do COMMIT.`,
   },
