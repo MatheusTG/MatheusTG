@@ -72,7 +72,7 @@ const JUMPS = 2; // enemies that a hit reaches with JOIN
 /** Won with the first four bosses, once in a run: the player chooses where it falls. */
 export const BOMB = { name: "DROP TABLE", wait: 30, fuse: 0.5, radius: 130, reach: 450, bossShare: 0.12 };
 // The transaction of an endless run: points that only count at a COMMIT. `steps` are the enemies cleaned for each time more.
-export const DEAL = { steps: [15, 40, 80, 140], gap: 18, open: 12, far: 330, radius: 44 };
+export const DEAL = { steps: [15, 40, 80, 140], gap: 26, open: 8, hold: 1, far: 330, radius: 44 };
 export const CHARGE = 30; // cells that VACUUM needs for each wave
 
 function power(base, times) {
@@ -249,27 +249,33 @@ function closeDeal({ deal }) {
   return points;
 }
 
-/** Opens a COMMIT from time to time, away from the robot, and keeps the points when it gets there. */
+/** Opens a COMMIT from time to time, away from the robot, and keeps the points when it stays there for a moment. */
 function moveDeal(run) {
   const { deal } = run;
   if (!deal.spot) {
     deal.wait -= DT;
     if (deal.wait > 0 || !deal.pot) return;
     const angle = random(drawsFor(run, SPOT, deal.spots++)) * TAU;
-    deal.spot = { x: run.x + cos(angle) * DEAL.far, y: run.y + sin(angle) * DEAL.far, left: DEAL.open };
+    deal.spot = { x: run.x + cos(angle) * DEAL.far, y: run.y + sin(angle) * DEAL.far, left: DEAL.open, held: 0 };
     run.events.push({ type: "spot", x: deal.spot.x, y: deal.spot.y });
     return;
   }
-  const { x, y } = deal.spot;
-  deal.spot.left -= DT;
-  const isThere = deal.pot > 0 && length(x - run.x, y - run.y) < DEAL.radius;
-  if (isThere) {
+  const { spot } = deal, { x, y } = spot;
+  if (deal.pot > 0 && length(x - run.x, y - run.y) < DEAL.radius) {
+    if (!spot.held) run.events.push({ type: "holding", x, y });
+    spot.held += DT; // it doesn't close meanwhile
+  } else {
+    spot.held = deal.pot ? Math.max(0, spot.held - 2 * DT) : 0;
+    spot.left -= DT;
+  }
+  const isKept = spot.held >= DEAL.hold;
+  if (isKept) {
     const points = closeDeal(run);
     run.score += points;
     deal.commits++;
     run.events.push({ type: "commit", x, y, points, radius: 120 });
   }
-  if (isThere || deal.spot.left <= 0) [deal.spot, deal.wait] = [null, DEAL.gap];
+  if (isKept || spot.left <= 0) [deal.spot, deal.wait] = [null, DEAL.gap];
 }
 
 /** Disappears and comes back somewhere else around the robot. */

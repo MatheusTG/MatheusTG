@@ -65,8 +65,8 @@ const SCENES = {
   hearts: { view: 360, seconds: 8, hearts: true, start: (run) => { run.untilShot = NEVER; }, each: (run) => crowd(run, 2, { distance: 150 }) },
   chest: { view: 440, seconds: 4, move: () => [14, 0], start: (run) => run.chests.push({ x: 240, y: 0 }) },
   deal: {
-    view: 520, seconds: 9, move: (run) => (run.time > 3.5 && run.deal.spot ? [16, 0] : STILL),
-    start: (run) => { Object.assign(run.deal, { pot: 130, streak: 12, spot: { x: 190, y: 0, left: 9 } }); run.upgrades.rate = 3; },
+    view: 520, seconds: 9, move: (run) => (run.time > 3 && run.x < 186 ? [16, 0] : STILL),
+    start: (run) => { Object.assign(run.deal, { pot: 130, streak: 12, spot: { x: 190, y: 0, left: 8, held: 0 } }); run.upgrades.rate = 3; },
     each: (run) => { run.safe = 1; crowd(run, run.deal.commits ? 0 : 5); },
   },
   bomb: {

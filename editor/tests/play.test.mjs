@@ -148,14 +148,22 @@ test("cleaning many enemies in a row makes the transaction count more times", ()
   assert.deepEqual([run.score, run.deal.pot, pending(run.deal)], [KINDS.null.points + 2, 100 + KINDS.null.points, 2 * (100 + KINDS.null.points)]);
 });
 
-test("a COMMIT opens away from the robot, and only reaching it keeps the points", () => {
+test("a COMMIT opens away from the robot, and only staying in it keeps the points", () => {
   const run = dealing(DEAL.steps[1]);
   waitFor(run, DEAL.gap + 0.1);
   const { spot } = run.deal;
   assert.ok(Math.abs(Math.hypot(spot.x, spot.y) - DEAL.far) < 1);
   assert.equal(run.score, 0);
   [run.x, run.y] = [spot.x, spot.y];
-  step(run, 0, 0);
+  const { left } = spot;
+  waitFor(run, DEAL.hold / 2);
+  assert.deepEqual([run.score, run.deal.pot, spot.left], [0, 100, left]); // it doesn't close while it loads
+  run.x += DEAL.radius * 2;
+  waitFor(run, DEAL.hold / 2);
+  assert.equal(spot.held, 0);
+  assert.ok(spot.left < left);
+  run.x = spot.x;
+  waitFor(run, DEAL.hold + 0.1);
   assert.deepEqual([run.score, run.deal.pot, run.deal.streak, run.deal.spot], [300, 0, 0, null]);
 });
 

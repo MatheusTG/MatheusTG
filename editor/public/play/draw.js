@@ -325,6 +325,7 @@ function drawChest(x, chest, time) {
 function drawSpot(x, spot, time) {
   const isLate = spot.left < 4 && Math.sin(time * 14) > 0;
   dot(x, spot.x, spot.y, DEAL.radius, isLate ? "#7ff0e222" : "#7ff0e24d");
+  if (spot.held) dot(x, spot.x, spot.y, DEAL.radius * Math.min(1, spot.held / DEAL.hold), "#7ff0e2b3"); // how much of the load is done
   x.lineWidth = 6;
   for (const [part, color] of [[1, "#0006"], [Math.max(0, spot.left / DEAL.open), MINT]]) {
     x.strokeStyle = color;
